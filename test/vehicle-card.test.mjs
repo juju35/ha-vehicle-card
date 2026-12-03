@@ -2370,6 +2370,11 @@ test("card editor: plate country with the countries' names and a custom code; th
   assert.ok(find(ed._schema(), "plate_department"));
   ed._config = { type: "custom:vehicle-card", plate_country: "L" };
   assert.ok(!find(ed._schema(), "plate_department"));
+  // Another country drops the French department.
+  ed._valueChanged({ stopPropagation() {}, detail: { value: { type: "custom:vehicle-card", plate_country: "L", plate_department: "35" } } });
+  assert.deepEqual(Object.keys(ed._config), ["type", "plate_country"]);
+  ed._valueChanged({ stopPropagation() {}, detail: { value: { type: "custom:vehicle-card", plate_department: "35" } } });
+  assert.equal(ed._config.plate_department, "35");
   // F is the default: left out of the YAML.
   ed._valueChanged({ stopPropagation() {}, detail: { value: { type: "custom:vehicle-card", plate_country: "F" } } });
   assert.deepEqual(Object.keys(ed._config), ["type"]);

@@ -139,7 +139,7 @@ export function rnPlateCountry(value) {
   var c = String(value == null ? '' : value).trim().toUpperCase();
   if (!c) return 'F';
   c = RN_PLATE_ALIASES[c] || c;
-  return RN_PLATE_COUNTRIES[c] || /^[A-Z]{1,3}$/.test(c) ? c : 'F';
+  return (RN_PLATE_COUNTRIES[c] || /^[A-Z]{1,3}$/.test(c)) ? c : 'F';
 }
 
 // A registration written as on that country's plates, when it matches its usual format; null otherwise.

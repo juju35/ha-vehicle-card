@@ -209,6 +209,8 @@ export class RenaultCardEditor extends HTMLElement {
       if (Object.keys(l).length) value.lease = l; else delete value.lease;
     }
     if (!value.show_data_plan && value.show_data_plan !== undefined) delete value.data_plan_device_id;
+    // The department band is French only: a plate of another country drops it.
+    if (rnPlateCountry(value.plate_country) !== 'F') delete value.plate_department;
     if (this._config.type) value = Object.assign({ type: this._config.type }, value);
     this._config = value;
     this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: value }, bubbles: true, composed: true }));

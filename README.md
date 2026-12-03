@@ -287,7 +287,7 @@ An entry is an entity ID, or an object with `entity` and optional `name`, `icon`
 
 ### Licence plate
 
-The plate shows when the vehicle's device name is a French registration (`GW782EN` → `GW-782-EN`). When your integration does not give it, type it with `plate` (also in the visual editor): a French registration gets its dashes, any other is shown as typed.
+The plate shows when the vehicle's device name is a registration of the plate's country (French by default: `GW782EN` → `GW-782-EN`). When your integration does not give it, type it with `plate` (also in the visual editor): a registration in the country's usual format is written as on its plates, any other is shown as typed.
 
 ```yaml
 plate: AB-123-CD
