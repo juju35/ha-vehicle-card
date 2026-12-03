@@ -569,6 +569,11 @@ await render(
       config: { ...brandConfig("e208"), plate: "AB-123-CD", show_actions: false, show_location: false,
         extra_tiles: ["alarm_control_panel.e_208_alarm", "sensor.e_208_speed", "sensor.e_208_battery_soh"] },
     })),
+    // A plate of another country (plate_country): Luxembourg's, yellow with its EU band.
+    ...["light", "dark"].map((theme) => ({
+      file: theme === "dark" ? "plate-country-dark" : "plate-country", type: "vehicle-card", theme, width: 460,
+      config: { device_id: "captur", plate: "AB1234", plate_country: "L", show_data_plan: false, show_actions: false, show_location: false },
+    })),
     { file: "mini", type: "vehicle-mini-card", theme: "light", width: 280, config: { device_id: "captur" } },
     { file: "mini-dark", type: "vehicle-mini-card", theme: "dark", width: 280, config: { device_id: "captur" } },
     // The mini card expanded with its top right button: the full card, at the full card's width.

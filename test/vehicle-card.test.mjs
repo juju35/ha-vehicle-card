@@ -2326,6 +2326,60 @@ test("plate option: a typed registration, French SIV with its dashes, others as 
   assert.match(ctx.rnPlateSvg("AB 12"), /textLength="285"/);
 });
 
+test("plate country: each country's colours, bands and format; any other EU code on an EU band; French by default", () => {
+  assert.equal(ctx.rnPlateCountry(undefined), "F");
+  assert.equal(ctx.rnPlateCountry("lu"), "L");
+  assert.equal(ctx.rnPlateCountry("GB"), "UK");
+  assert.equal(ctx.rnPlateCountry("cz"), "CZ");
+  assert.equal(ctx.rnPlateCountry("not a code"), "F");
+  assert.equal(ctx.rnPlateOption("1abc234", "B"), "1-ABC-234");
+  assert.equal(ctx.rnPlateOption("ab123cd", "I"), "AB 123 CD");
+  assert.equal(ctx.rnPlateOption("1234abc", "E"), "1234 ABC");
+  assert.equal(ctx.rnPlateOption("ab12cde", "UK"), "AB12 CDE");
+  assert.equal(ctx.rnPlateOption("m ab 1234", "D"), "M AB 1234");
+  // Luxembourg: yellow with black characters, EU band "L", no French department band.
+  const lu = ctx.rnPlateSvg("AB 1234", "35", "L");
+  assert.match(lu, /fill="#ffd200"\/>/);
+  assert.match(lu, />L<\/text>/);
+  assert.doesNotMatch(lu, />35</);
+  // Belgium: dark red characters.
+  assert.match(ctx.rnPlateSvg("1-ABC-234", null, "B"), /fill="#a6192e"[^>]*>1-ABC-234</);
+  // Italy and Portugal: blank right band; Switzerland: no EU band; NONE: no band at all.
+  assert.match(ctx.rnPlateSvg("AB 123 CD", null, "I"), /M470 5 H511/);
+  assert.doesNotMatch(ctx.rnPlateSvg("ZH 123", null, "CH"), /M9 5 H50/);
+  assert.doesNotMatch(ctx.rnPlateSvg("ABC", null, "NONE"), /M9 5 H50|M470 5/);
+  assert.match(ctx.rnPlateSvg("1AB 2345", null, "CZ"), />CZ<\/text>/);
+  // The French plate is unchanged when no country is set.
+  assert.equal(ctx.rnPlateSvg("AB-123-CD", "35"), ctx.rnPlateSvg("AB-123-CD", "35", "F"));
+  // The device name gives the plate only for formats a model name cannot match.
+  assert.equal(ctx.rnPlateFromName("GW782EN"), "GW-782-EN");
+  assert.equal(ctx.rnPlateFromName("1ABC234", "B"), "1-ABC-234");
+  assert.equal(ctx.rnPlateFromName("EV6", "CH"), null);
+  assert.equal(ctx.rnPlateFromName("MODEL3", "P"), null);
+});
+
+test("card editor: plate country with the countries' names and a custom code; the department only for a French plate", () => {
+  const Editor = defined["renault-card-editor"];
+  const find = (schema, n) => schema.flatMap((s) => (s.schema ? [find(s.schema, n)] : [s])).flat().find((s) => s?.name === n);
+  const ed = new Editor();
+  ed._config = { type: "custom:vehicle-card" };
+  const sel = find(ed._schema(), "plate_country").selector.select;
+  assert.equal(sel.custom_value, true);
+  assert.deepEqual([...sel.options.map((o) => o.value)], ["F", "B", "L", "D", "NL", "I", "E", "P", "A", "PL", "UK", "CH", "NONE"]);
+  assert.match(sel.options[2].label, /^L · /);
+  assert.ok(find(ed._schema(), "plate_department"));
+  ed._config = { type: "custom:vehicle-card", plate_country: "L" };
+  assert.ok(!find(ed._schema(), "plate_department"));
+  // Another country drops the French department.
+  ed._valueChanged({ stopPropagation() {}, detail: { value: { type: "custom:vehicle-card", plate_country: "L", plate_department: "35" } } });
+  assert.deepEqual(Object.keys(ed._config), ["type", "plate_country"]);
+  ed._valueChanged({ stopPropagation() {}, detail: { value: { type: "custom:vehicle-card", plate_department: "35" } } });
+  assert.equal(ed._config.plate_department, "35");
+  // F is the default: left out of the YAML.
+  ed._valueChanged({ stopPropagation() {}, detail: { value: { type: "custom:vehicle-card", plate_country: "F" } } });
+  assert.deepEqual(Object.keys(ed._config), ["type"]);
+});
+
 test("card editor: extra_tiles is an entity list while it holds entity IDs, YAML only with objects; an empty list is dropped", () => {
   const Editor = defined["renault-card-editor"];
   const names = (schema) => schema.flatMap((s) => (s.schema ? names(s.schema) : [s.name]));

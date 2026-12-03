@@ -109,51 +109,144 @@ export function rnDeptEmblem(dept, x, y, w, h) {
   }
 }
 
+// Plate styles by country (plate_country): the EU distinguishing sign, the background and character colours, and the
+// bands each country draws. Plates keep the 520 × 110 mm proportions of the French one (1 unit = 1 mm).
+//   band: 'eu' (EU band with the code), 'uk' (Union flag over UK), 'ch' (Swiss flag), none (no left band)
+//   right: 'blue' | 'yellow' (blank right band), 'dept' (French department band)
+export var RN_PLATE_COUNTRIES = {
+  F: { band: 'eu', right: 'dept' },
+  B: { band: 'eu', fg: '#a6192e' },
+  L: { band: 'eu', bg: '#ffd200' },
+  D: { band: 'eu' },
+  NL: { band: 'eu', bg: '#ffd200' },
+  I: { band: 'eu', right: 'blue' },
+  E: { band: 'eu' },
+  P: { band: 'eu', right: 'yellow' },
+  A: { band: 'eu', stripes: '#c8102e' },
+  PL: { band: 'eu' },
+  UK: { band: 'uk' },
+  CH: { band: 'ch' },
+  NONE: {},
+};
+// ISO 3166 codes (and GB) accepted for the EU signs above.
+export var RN_PLATE_ALIASES = { FR: 'F', BE: 'B', LU: 'L', DE: 'D', IT: 'I', ES: 'E', PT: 'P', AT: 'A', GB: 'UK', GENERIC: 'NONE', OTHER: 'NONE' };
+// The ISO region of each sign, for the country's name in the visual editor (Intl.DisplayNames).
+export var RN_PLATE_REGIONS = { F: 'FR', B: 'BE', L: 'LU', D: 'DE', NL: 'NL', I: 'IT', E: 'ES', P: 'PT', A: 'AT', PL: 'PL', UK: 'GB', CH: 'CH' };
+
+// The plate_country option → its sign: a known country, NONE (no band), or any other 1-3 letter code (EU band
+// with that code). Empty → F, the French plate the card always drew.
+export function rnPlateCountry(value) {
+  var c = String(value == null ? '' : value).trim().toUpperCase();
+  if (!c) return 'F';
+  c = RN_PLATE_ALIASES[c] || c;
+  return (RN_PLATE_COUNTRIES[c] || /^[A-Z]{1,3}$/.test(c)) ? c : 'F';
+}
+
+// A registration written as on that country's plates, when it matches its usual format; null otherwise.
+export var RN_PLATE_FORMATS = {
+  F: [/^([A-Z]{2})(\d{3})([A-Z]{2})$/, '$1-$2-$3'],
+  B: [/^(\d)([A-Z]{3})(\d{3})$/, '$1-$2-$3'],
+  L: [/^([A-Z]{2})(\d{4})$/, '$1 $2'],
+  I: [/^([A-Z]{2})(\d{3})([A-Z]{2})$/, '$1 $2 $3'],
+  E: [/^(\d{4})([A-Z]{3})$/, '$1 $2'],
+  P: [/^([A-Z0-9]{2})([A-Z0-9]{2})([A-Z0-9]{2})$/, '$1-$2-$3'],
+  UK: [/^([A-Z]{2}\d{2})([A-Z]{3})$/, '$1 $2'],
+  CH: [/^([A-Z]{2})(\d{1,6})$/, '$1 $2'],
+};
+export function rnPlateFormat(text, country) {
+  var f = RN_PLATE_FORMATS[country || 'F'];
+  var t = String(text || '').replace(/[\s-]/g, '').toUpperCase();
+  return f && f[0].test(t) ? t.replace(f[0], f[1]) : null;
+}
+
+// Union flag (simplified), for the UK band.
+export function rnUnionFlag(x, y, w, h) {
+  var c = `x="${x}" y="${y}" width="${w}" height="${h}"`;
+  return `<g><clipPath id="rn-uk"><rect ${c}/></clipPath><g clip-path="url(#rn-uk)"><rect ${c} fill="#012169"/>` +
+    `<path d="M${x} ${y} L${x + w} ${y + h} M${x + w} ${y} L${x} ${y + h}" stroke="#fff" stroke-width="${(h / 5).toFixed(2)}"/>` +
+    `<path d="M${x} ${y} L${x + w} ${y + h} M${x + w} ${y} L${x} ${y + h}" stroke="#c8102e" stroke-width="${(h / 15).toFixed(2)}"/>` +
+    `<path d="M${x + w / 2} ${y} V${y + h} M${x} ${y + h / 2} H${x + w}" stroke="#fff" stroke-width="${(h / 3).toFixed(2)}"/>` +
+    `<path d="M${x + w / 2} ${y} V${y + h} M${x} ${y + h / 2} H${x + w}" stroke="#c8102e" stroke-width="${(h / 5).toFixed(2)}"/></g></g>`;
+}
+
+// Swiss flag: white cross on red, square.
+export function rnSwissFlag(x, y, s) {
+  var a = s / 32;
+  return `<g><rect x="${x}" y="${y}" width="${s}" height="${s}" fill="#da291c"/><path fill="#fff" d="M${x + 13 * a} ${y + 6 * a} h${6 * a} v${7 * a} h${7 * a} v${6 * a} h${-7 * a} v${7 * a} h${-6 * a} v${-7 * a} h${-7 * a} v${-6 * a} h${7 * a} Z"/></g>`;
+}
+
 // Regulation dimensions (arrêté du 9 février 2009, 520 × 110 mm plate, 1 unit = 1 mm):
 // usable area 510 × 100 (5 mm border), blue bands 45 × 100 flush with the usable
 // edges (spacing 0), characters ≈ 76 mm high with ≥ 5 mm clearance to bands/edges.
-export function rnPlateSvg(plate, dept) {
-  var blue = '#003da5', yellow = '#ffd200';
-  // EU emblem: ring of 12 stars centred in the 45 mm euroband, "F" below.
-  var stars = '';
-  for (var i = 0; i < 12; i++) {
-    var a = i * Math.PI / 6;
-    stars += rnStar(27.5 + 13 * Math.cos(a), 31 + 13 * Math.sin(a), 3.4);
+// Other countries keep these proportions with their own colours and bands (rnPlateCountry).
+export function rnPlateSvg(plate, dept, country) {
+  var code = rnPlateCountry(country);
+  var spec = RN_PLATE_COUNTRIES[code] || { band: 'eu' };
+  var blue = '#003da5', yellow = '#ffd200', bg = spec.bg || '#fff', fg = spec.fg || '#111';
+  var left = '';
+  if (spec.band === 'eu') {
+    // EU emblem: ring of 12 stars centred in the 45 mm euroband, the country's sign below.
+    var stars = '';
+    for (var i = 0; i < 12; i++) {
+      var a = i * Math.PI / 6;
+      stars += rnStar(27.5 + 13 * Math.cos(a), 31 + 13 * Math.sin(a), 3.4);
+    }
+    left = '<path d="M9 5 H50 V105 H9 a4 4 0 0 1 -4 -4 V9 a4 4 0 0 1 4 -4 Z" fill="' + blue + '"/>' +
+      '<g fill="' + yellow + '">' + stars + '</g>' +
+      '<text x="27.5" y="96" text-anchor="middle" fill="#fff" font-size="' + (code.length > 1 ? 34 : 42) + '" font-weight="700" font-family="Arial,sans-serif"' +
+      (code.length > 1 ? ' textLength="' + (code.length > 2 ? 38 : 34) + '" lengthAdjust="spacingAndGlyphs"' : '') + '>' + rnEsc(code) + '</text>';
+  } else if (spec.band === 'uk') {
+    left = rnUnionFlag(10, 14, 35, 24) +
+      '<text x="27.5" y="92" text-anchor="middle" fill="' + fg + '" font-size="34" font-weight="700" font-family="Arial,sans-serif" textLength="34" lengthAdjust="spacingAndGlyphs">UK</text>';
+  } else if (spec.band === 'ch') {
+    left = rnSwissFlag(12, 39, 32);
   }
   var right = '';
-  if (dept) {
-    var d = String(dept).toUpperCase();
-    var emblem = rnDeptEmblem(d, 474, 11, 37, 26);
-    right = emblem +
-      '<text x="492.5" y="' + (emblem ? 90 : 72) + '" text-anchor="middle" fill="#fff" font-size="' + (emblem ? 42 : 50) + '" font-weight="700"' +
-      ' font-family="\'Roboto Condensed\',\'Arial Narrow\',Arial,sans-serif" textLength="' + (d.length > 2 ? 37 : 32) + '" lengthAdjust="spacingAndGlyphs">' + rnEsc(d) + '</text>';
+  if (spec.right === 'dept') {
+    right = '<path d="M470 5 H511 a4 4 0 0 1 4 4 V101 a4 4 0 0 1 -4 4 H470 Z" fill="' + blue + '"/>';
+    if (dept) {
+      var d = String(dept).toUpperCase();
+      var emblem = rnDeptEmblem(d, 474, 11, 37, 26);
+      right += emblem +
+        '<text x="492.5" y="' + (emblem ? 90 : 72) + '" text-anchor="middle" fill="#fff" font-size="' + (emblem ? 42 : 50) + '" font-weight="700"' +
+        ' font-family="\'Roboto Condensed\',\'Arial Narrow\',Arial,sans-serif" textLength="' + (d.length > 2 ? 37 : 32) + '" lengthAdjust="spacingAndGlyphs">' + rnEsc(d) + '</text>';
+    }
+  } else if (spec.right) {
+    right = '<path d="M470 5 H511 a4 4 0 0 1 4 4 V101 a4 4 0 0 1 -4 4 H470 Z" fill="' + (spec.right === 'yellow' ? yellow : blue) + '"/>';
   }
+  var stripes = spec.stripes
+    ? '<clipPath id="rn-plate-in"><rect x="5" y="5" width="510" height="100" rx="4"/></clipPath><g clip-path="url(#rn-plate-in)" fill="' + spec.stripes + '">' +
+      '<rect x="5" y="5" width="510" height="12"/><rect x="5" y="93" width="510" height="12"/></g>'
+    : '';
+  // Registration: ≈ 76 mm cap height (smaller between Austria's stripes), centred between the bands with ≥ 5 mm clearance.
+  var x0 = spec.band ? 50 : 5, x1 = right ? 470 : 515, room = x1 - x0 - 20;
+  var size = stripes ? 88 : 107, y = stripes ? 87 : 93;
   return '<svg class="plate" viewBox="0 0 520 110" role="img" aria-label="' + rnEsc(plate) + '" xmlns="http://www.w3.org/2000/svg">' +
     '<rect x="0" y="0" width="520" height="110" rx="8" fill="#111"/>' +
-    '<rect x="5" y="5" width="510" height="100" rx="4" fill="#fff"/>' +
-    // Euroband: 45 × 100, flush with the usable area (left edge, 0 mm spacing).
-    '<path d="M9 5 H50 V105 H9 a4 4 0 0 1 -4 -4 V9 a4 4 0 0 1 4 -4 Z" fill="' + blue + '"/>' +
-    '<g fill="' + yellow + '">' + stars + '</g>' +
-    '<text x="27.5" y="96" text-anchor="middle" fill="#fff" font-size="42" font-weight="700" font-family="Arial,sans-serif">F</text>' +
-    // Territorial band: 45 × 100, flush with the usable area (right edge).
-    '<path d="M470 5 H511 a4 4 0 0 1 4 4 V101 a4 4 0 0 1 -4 4 H470 Z" fill="' + blue + '"/>' + right +
-    // Registration: ≈ 76 mm cap height, centred between the bands (50 → 470) with ≥ 5 mm clearance.
-    '<text x="260" y="93" text-anchor="middle" fill="#111" font-size="107" font-weight="700"' +
-    ' font-family="\'Roboto Condensed\',\'Arial Narrow\',\'DIN Condensed\',Arial,sans-serif" textLength="' + Math.min(400, Math.max(1, String(plate).length) * 57) + '" lengthAdjust="spacingAndGlyphs">' + rnEsc(plate) + '</text>' +
+    '<rect x="5" y="5" width="510" height="100" rx="4" fill="' + bg + '"/>' + stripes + left + right +
+    '<text x="' + (x0 + x1) / 2 + '" y="' + y + '" text-anchor="middle" fill="' + fg + '" font-size="' + size + '" font-weight="700"' +
+    ' font-family="\'Roboto Condensed\',\'Arial Narrow\',\'DIN Condensed\',Arial,sans-serif" textLength="' + Math.min(room, Math.max(1, String(plate).length) * (stripes ? 47 : 57)) + '" lengthAdjust="spacingAndGlyphs">' + rnEsc(plate) + '</text>' +
     '</svg>';
 }
 
 // French SIV plate "GW782EN" → "GW-782-EN"
 export function rnPlate(text) {
-  var m = String(text || '').replace(/[\s-]/g, '').toUpperCase().match(/^([A-Z]{2})(\d{3})([A-Z]{2})$/);
-  return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+  return rnPlateFormat(text, 'F');
 }
 
-// The plate option, typed by hand for an integration that does not give it: a French SIV plate gets its dashes,
-// any other registration is shown as typed (in capitals).
-export function rnPlateOption(text) {
+// The plate read from the device name: only for the formats too specific to be mistaken for a model name
+// (Portugal's, Luxembourg's and Switzerland's would match "MODEL3", "EV6"…).
+export var RN_PLATE_FROM_NAME = ['F', 'B', 'I', 'E', 'UK'];
+export function rnPlateFromName(name, country) {
+  var c = rnPlateCountry(country);
+  return RN_PLATE_FROM_NAME.indexOf(c) >= 0 ? rnPlateFormat(name, c) : null;
+}
+
+// The plate option, typed by hand for an integration that does not give it: a registration in the country's usual
+// format is written as on its plates (French SIV with its dashes…), any other is shown as typed (in capitals).
+export function rnPlateOption(text, country) {
   var t = String(text == null ? '' : text).trim().toUpperCase();
-  return t ? (rnPlate(t) || t) : null;
+  return t ? (rnPlateFormat(t, rnPlateCountry(country)) || t) : null;
 }
 
 // extra_tiles: entity IDs, or { entity, name, icon, bar, tap_action, hold_action }.

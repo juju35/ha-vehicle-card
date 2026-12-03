@@ -7,6 +7,7 @@ import { RN_SEVERITY } from "./lease-tracking.js";
 import { RN_LEASE_FIGS, RN_TILES } from "./renault-card.js";
 import { RenaultCard } from "./illustrated-header.js";
 import { RnI18n } from "./i18n/tables.js";
+import { RN_PLATE_REGIONS, rnPlateCountry } from "./french-licence-plate.js";
 
 export function rnEnsureForm(editor) {
   if (editor._form) return;
@@ -15,7 +16,7 @@ export function rnEnsureForm(editor) {
   editor.appendChild(editor._form);
 }
 
-export var RN_EDITOR_DEFAULTS = { illustration: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_logo: true, show_image: true, show_plate: true, show_chips: true, show_location: true, show_actions: true, show_data_plan: true, low_range: 100, expand_lease: false, show_lease_margin: true };
+export var RN_EDITOR_DEFAULTS = { illustration: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_logo: true, show_image: true, show_plate: true, show_chips: true, show_location: true, show_actions: true, show_data_plan: true, low_range: 100, expand_lease: false, show_lease_margin: true, plate_country: 'F' };
 
 export class RenaultCardEditor extends HTMLElement {
   setConfig(config) {
@@ -108,8 +109,9 @@ export class RenaultCardEditor extends HTMLElement {
       { name: 'buttons', selector: { entity: { multiple: true, domain: ['button', 'input_button', 'switch', 'input_boolean', 'script', 'scene', 'automation', 'lock', 'climate', 'light', 'fan', 'cover'] } } },
       {
         type: 'grid', name: '', schema: [
+          { name: 'plate_country', selector: { select: { mode: 'dropdown', custom_value: true, options: this._plateCountries() } } },
           { name: 'plate', selector: { text: {} } },
-          { name: 'plate_department', selector: { text: {} } },
+          ...(rnPlateCountry(this._config?.plate_country) === 'F' ? [{ name: 'plate_department', selector: { text: {} } }] : []),
         ],
       },
       { name: 'data_plan_device_id', selector: { device: { integration: 'orange_internet_on_the_move' } } },
@@ -142,6 +144,15 @@ export class RenaultCardEditor extends HTMLElement {
         schema: RN_OVERRIDABLE.map((r) => ({ name: r, selector: { entity: r === 'outside_temperature' ? { domain: 'sensor', device_class: 'temperature' } : { domain: domains[r] } } })),
       },
     ];
+  }
+
+  // plate_country: each country's sign and its name in the user's language, then the plate with no band.
+  _plateCountries() {
+    var lang = rnIntlLang(RnI18n, this._lang(), this._hass), names = null;
+    try { names = new Intl.DisplayNames([lang], { type: 'region' }); } catch (e) { names = null; }
+    var opts = Object.keys(RN_PLATE_REGIONS).map((k) => ({ value: k, label: `${k} · ${names?.of(RN_PLATE_REGIONS[k]) || RN_PLATE_REGIONS[k]}` }));
+    opts.push({ value: 'NONE', label: rnT(this._lang(), 'ed_plate_country_none') });
+    return opts;
   }
 
   _render() {
@@ -198,6 +209,8 @@ export class RenaultCardEditor extends HTMLElement {
       if (Object.keys(l).length) value.lease = l; else delete value.lease;
     }
     if (!value.show_data_plan && value.show_data_plan !== undefined) delete value.data_plan_device_id;
+    // The department band is French only: a plate of another country drops it.
+    if (rnPlateCountry(value.plate_country) !== 'F') delete value.plate_department;
     if (this._config.type) value = Object.assign({ type: this._config.type }, value);
     this._config = value;
     this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: value }, bubbles: true, composed: true }));

@@ -6,7 +6,7 @@
 import { RN_ORANGE_LOGO, RN_ORANGE_URL, RN_RENAULT_LOGO } from "./card-picker.js";
 import { rnEsc, rnIntlLang, rnMoneyFormat, rnPlural, rnRelative, rnResolveLang, rnT } from "./i18n-helpers.js";
 import { RN_DOORS, RN_KM_PER_MILE, RN_MINUTES, RN_PLAN_ROLES, RN_ROLES, RN_TYRES, rnBar, rnBrandHtml, rnBrandKey, rnDeviceEntities, rnFindDataPlan, rnFindRole, rnFindVehicle, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnResolvedReady, rnStateless, rnTyrePos, rnVolvoPicture } from "./entity-discovery.js";
-import { RN_BUTTON_ICONS, rnEntityIcon, rnExtraTiles, rnPlate, rnPlateOption, rnPlateSvg } from "./french-licence-plate.js";
+import { RN_BUTTON_ICONS, rnEntityIcon, rnExtraTiles, rnPlateFromName, rnPlateOption, rnPlateSvg } from "./french-licence-plate.js";
 import { RN_ERR, RN_OK, RN_WARN, rnInk, rnLeaseDates, rnLeaseStatus, rnSeverityColor } from "./lease-tracking.js";
 import { rnInDialog } from "./renault-mini-card.js";
 import { RnI18n } from "./i18n/tables.js";
@@ -656,7 +656,7 @@ export class RenaultCard extends HTMLElement {
       ((c.show_logo && rnBrandHtml(this._r?.brand, () => { this._sig = null; this._update(); })) ||
         (imgSrc && !c.show_logo ? '' : '<div class="badge"><ha-icon icon="mdi:car"></ha-icon></div>')) +
       `<div class="titles">${title}${subtitle}</div>` +  // kept empty: it pushes the plate to the right
-      (plate ? rnPlateSvg(plate, c.plate_department) : '') + this._headerAction() +
+      (plate ? rnPlateSvg(plate, c.plate_department, c.plate_country) : '') + this._headerAction() +
       '</div>';
   }
 
@@ -894,10 +894,10 @@ export class RenaultCard extends HTMLElement {
     var id = this._identity(r);
     var deviceName = id.deviceName, name = id.name, model = id.model, imgSrc = id.imgSrc;
     // plate: typed by hand when the integration does not give it in the device name.
-    var plate = !c.show_plate ? null : c.plate ? rnPlateOption(c.plate) : dev ? rnPlate(dev.name) : null;
+    var plate = !c.show_plate ? null : c.plate ? rnPlateOption(c.plate, c.plate_country) : dev ? rnPlateFromName(dev.name, c.plate_country) : null;
 
     // Illustrated header: the plate goes to the body, at the top right of the picture (or on its own line).
-    var bodyPlate = this._illustrated() && plate ? rnPlateSvg(plate, c.plate_department) : '';
+    var bodyPlate = this._illustrated() && plate ? rnPlateSvg(plate, c.plate_department, c.plate_country) : '';
     var header = this._header(name, model, bodyPlate ? null : plate, imgSrc, imgSrc);
     var imgH = Number(c.image_height) || 0;
     var image = imgSrc ? `<div class="image${bodyPlate ? ' with-plate' : ''}">${bodyPlate}<img src="${rnEsc(imgSrc)}" alt="${rnEsc(name)}"${imgH > 0 ? ` style="max-height:${imgH}px"` : ''}></div>`

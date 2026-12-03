@@ -68,7 +68,7 @@ Pick the vehicle, the card finds all its entities by itself, whatever the integr
 - Action buttons for every button of the vehicle (horn, flash lights, air conditioning, start/stop charge, refresh…), pressed with a confirmation tap, and the charge mode picker for electric cars
 - **Extra buttons** of your choice (`buttons`): a switch, a script, a scene, a lock, a climate, your wallbox… toggled, run or locked from the card with the same confirmation tap
 - The brand's logo next to the name (34 brands), black on light themes and white on dark themes
-- The picture of your vehicle when the integration gives one (the official MyRenault photo with [Renault Picture](https://github.com/juju35/ha-renault-picture), the renders of Volkswagen group cars, Stellantis, Toyota, Volvo, Fiat / Jeep…) or your own picture, and a French licence plate drawn like the real one (EU band, department, and a traditional regional emblem for Brittany, Occitania, Île-de-France, Provence, Corsica and Burgundy)
+- The picture of your vehicle when the integration gives one (the official MyRenault photo with [Renault Picture](https://github.com/juju35/ha-renault-picture), the renders of Volkswagen group cars, Stellantis, Toyota, Volvo, Fiat / Jeep…) or your own picture, and a licence plate drawn like the real one: French by default (EU band, department, and a traditional regional emblem for Brittany, Occitania, Île-de-France, Provence, Corsica and Burgundy), or the plate of another country (Belgium, Luxembourg, Germany, the Netherlands, Italy, Spain, Portugal, Austria, Poland, the United Kingdom, Switzerland, any other EU code)
 - Optional **lease tracking** (LOA): mileage driven against the allowance, theoretical mileage expected today and the gap to it, kilometres left this month and per month until the end, end-of-lease projection (average or last 30 / 90 days) and estimated cost of the excess, always shown as a status; pace, contract year figures and a mileage chart folded by default
 - Optional **Orange Internet On the move** section: data left, percentage, renewal or expiry date
 - **Connected services** subscription of the VW group cars (SEAT, CUPRA… with VW Group Connect): end date and days left, in orange when inactive or ending within 30 days; an **Offline** chip when a Tesla (Teslemetry) has neither mobile network nor Wi-Fi
@@ -287,12 +287,42 @@ An entry is an entity ID, or an object with `entity` and optional `name`, `icon`
 
 ### Licence plate
 
-The plate shows when the vehicle's device name is a French registration (`GW782EN` → `GW-782-EN`). When your integration does not give it, type it with `plate` (also in the visual editor): a French registration gets its dashes, any other is shown as typed.
+The plate shows when the vehicle's device name is a registration of the plate's country (French by default: `GW782EN` → `GW-782-EN`). When your integration does not give it, type it with `plate` (also in the visual editor): a registration in the country's usual format is written as on its plates, any other is shown as typed.
 
 ```yaml
 plate: AB-123-CD
 plate_department: "35"
 ```
+
+`plate_country` draws the plate of another country (also in the visual editor, **Plate country**): its colours, its bands and its usual format.
+
+| `plate_country` | Plate |
+|---|---|
+| `F` (default) | French: white, EU band, blue department band (`plate_department`) |
+| `B` | Belgian: white, dark red characters (`1ABC234` → `1-ABC-234`) |
+| `L` | Luxembourg: yellow, black characters (`AB1234` → `AB 1234`) |
+| `D` | German: white |
+| `NL` | Dutch: yellow |
+| `I` | Italian: white, blue band on the right (`AB123CD` → `AB 123 CD`) |
+| `E` | Spanish: white (`1234ABC` → `1234 ABC`) |
+| `P` | Portuguese: white, yellow band on the right (`AA00AA` → `AA-00-AA`) |
+| `A` | Austrian: white between red stripes |
+| `PL` | Polish: white |
+| `UK` | British: white, Union flag and UK (`AB12CDE` → `AB12 CDE`) |
+| `CH` | Swiss: white, Swiss flag |
+| any other code, e.g. `CZ` | EU band with that code |
+| `NONE` | No band |
+
+ISO codes are accepted too (`LU`, `BE`, `DE`, `GB`…). The plate is read from the device name only for the French, Belgian, Italian, Spanish and British formats; otherwise type it with `plate`.
+
+```yaml
+plate: AB1234
+plate_country: L
+```
+
+| Light | Dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/plate-country.png" alt="A Luxembourg plate" width="387"> | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/plate-country-dark.png" alt="A Luxembourg plate, dark theme" width="387"> |
 
 ### Battery and fuel bar colours
 
@@ -381,9 +411,10 @@ entities:
 | `fuel_tank_capacity` | ❌ | — | Tank capacity in litres; shows the fuel gauge |
 | `low_range` | ❌ | `100` | Range (km) below which the card shows a low range warning; `0` turns it off. Converted when the range sensor reads miles. On a plug-in hybrid it is compared with the fuel plus battery range, so an empty battery alone does not warn |
 | `low_tyre_pressure` | ❌ | — | Tyre pressure (bar, whatever unit the sensors use) below which the tyre tile and a chip show a warning; empty or `0` turns it off |
-| `show_plate` | ❌ | `true` | Show the licence plate (when the device name is a French plate, or with `plate`) |
-| `plate` | ❌ | — | Registration typed by hand, for an integration that does not give it in the device name; a French one gets its dashes (`AB123CD` → `AB-123-CD`), any other is shown as typed. See [Licence plate](#licence-plate) |
-| `plate_department` | ❌ | — | Department number on the right of the plate, e.g. `35`; departments of Brittany, Occitania, Île-de-France, Provence, Corsica and Burgundy get their traditional regional emblem |
+| `show_plate` | ❌ | `true` | Show the licence plate (when the device name is a registration of the plate's country, or with `plate`) |
+| `plate` | ❌ | — | Registration typed by hand, for an integration that does not give it in the device name; one in the usual format of `plate_country` is written as on its plates (French `AB123CD` → `AB-123-CD`), any other is shown as typed. See [Licence plate](#licence-plate) |
+| `plate_department` | ❌ | — | Department number on the right of a French plate, e.g. `35`; departments of Brittany, Occitania, Île-de-France, Provence, Corsica and Burgundy get their traditional regional emblem |
+| `plate_country` | ❌ | `F` | Country of the plate: `F`, `B`, `L`, `D`, `NL`, `I`, `E`, `P`, `A`, `PL`, `UK`, `CH`, any other EU code (EU band with that code) or `NONE` (no band). See [Licence plate](#licence-plate) |
 | `show_location` | ❌ | `true` | Show the location row |
 | `show_actions` | ❌ | `true` | Show the action buttons and charge mode |
 | `flat` | ❌ | `false` | Drop the grey background behind the inner blocks (tiles, rows, buttons, lease, data plan) for a clean, uniform card; the status colours stay, and neutral buttons and the charge-mode menu keep an outline |

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.13.0 - 2026-12-03
+
+### Features
+- **Plate country** (#118): `plate_country` draws the plate of another country, with its colours, bands and usual format — Belgium (dark red characters), Luxembourg and the Netherlands (yellow), Germany, Italy (blue right band), Spain, Portugal (yellow right band), Austria (red stripes), Poland, the United Kingdom (Union flag and UK), Switzerland (Swiss flag), any other EU code on an EU band, or `NONE` for a plate with no band. French stays the default. A typed `plate` in the country's usual format is written as on its plates (`1ABC234` → `1-ABC-234` in Belgium). In the visual editor (**Plate country**, with the countries' names in your language and a custom code), translated into the 22 languages; the department field shows only for a French plate.
+
 ## 3.12.3 - 2026-11-24
 
 ### Maintenance
