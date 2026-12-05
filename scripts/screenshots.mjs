@@ -128,7 +128,11 @@ async function retinaTile(helper, z, x, y) {
 // Renders each shot { file, type, theme, width, config, hass?, after? } into screenshots/<file>.png.
 // extra: more stand-in elements, as script source.
 export async function render(shots, { icons = {}, hass = {}, extra = "" } = {}) {
-  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  // --disable-partial-raster: whole tiles are redrawn, so anti-aliased edges never depend on the frames drawn before.
+  const browser = await chromium.launch({
+    args: ["--disable-partial-raster"],
+    ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+  });
   const context = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: 1000, height: 2000 }, timezoneId: "Europe/Paris", locale: "en-US" });
   // Fake clock that keeps running (Leaflet fades the map tiles in with the current time), set back to NOW
   // before each shot.
