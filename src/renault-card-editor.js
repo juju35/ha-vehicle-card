@@ -16,7 +16,7 @@ export function rnEnsureForm(editor) {
   editor.appendChild(editor._form);
 }
 
-export var RN_EDITOR_DEFAULTS = { illustration: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_logo: true, show_image: true, show_plate: true, show_chips: true, show_location: true, show_actions: true, show_data_plan: true, low_range: 100, expand_lease: false, show_lease_margin: true, plate_country: 'F' };
+export var RN_EDITOR_DEFAULTS = { illustration: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_logo: true, show_image: true, show_plate: true, show_chips: true, show_location: true, show_actions: true, show_data_plan: true, low_range: 100, driving_timeout: 5, expand_lease: false, show_lease_margin: true, plate_country: 'F' };
 
 export class RenaultCardEditor extends HTMLElement {
   setConfig(config) {
@@ -65,6 +65,7 @@ export class RenaultCardEditor extends HTMLElement {
         type: 'grid', name: '', schema: [
           { name: 'fuel_tank_capacity', selector: { number: { min: 0, max: 150, step: 1, mode: 'box', unit_of_measurement: 'L' } } },
           { name: 'low_range', selector: { number: { min: 0, max: 500, step: 10, mode: 'box', unit_of_measurement: 'km' } } },
+          { name: 'driving_timeout', selector: { number: { min: 0, max: 60, step: 1, mode: 'box', unit_of_measurement: 'min' } } },
           { name: 'low_tyre_pressure', selector: { number: { min: 0, max: 5, step: 0.1, mode: 'box', unit_of_measurement: 'bar' } } },
         ],
       },

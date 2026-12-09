@@ -41,6 +41,9 @@ export var RN_ROLES = {
   // The integrations without a lock binary sensor have a lock entity: locked / unlocked
   lock: { domain: 'lock', keys: ['vehicle_state_locked', 'lock', 'door_locks', 'door_lock'], test: () => true },
   hvac_status: { domain: 'binary_sensor', keys: ['hvac_status', 'climate_state_is_preconditioning', 'preconditioning'], id: /(hvac_status|climatisation)$/ },
+  // Driving: a moving binary sensor (a GPS tracker's, Tesla's…), else a speed sensor; else the card watches the mileage (issue #122).
+  moving: { domain: 'binary_sensor', keys: ['moving', 'is_moving', 'vehicle_moving', 'driving', 'is_driving'], id: /(_moving|_driving|en_mouvement|en_deplacement)$/, test: rnDc('moving') },
+  speed: { domain: 'sensor', keys: ['speed', 'vehicle_speed', 'drive_state_speed', 'current_speed'], id: /(_speed|_vitesse)$/, test: rnDc('speed') },
   charge_mode: { domain: 'select', keys: ['charge_mode'], id: /(charge_mode|mode_de_charge)$/ },
   // The car's connected services (VW group: SEAT, CUPRA…) and its connection (Teslemetry).
   services_expiry: { domain: 'sensor', keys: ['subscription_expiry_at'] },

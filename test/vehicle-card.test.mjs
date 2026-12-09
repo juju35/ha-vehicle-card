@@ -1756,7 +1756,7 @@ test("tyres: labelled by position in FL, FR, RL, RR order; low_tyre_pressure (ba
   assert.equal((root.html.match(/tyre low/g) || []).length, 1);
   // The header pill says "Low tyre pressure" and opens the tyre: the chip saying the same is hidden (.pill-echo), and
   // comes back only on a card so narrow that the pill keeps just its dot.
-  assert.match(root.html, /<span class="bchip st-warn" title="Low tyre pressure" aria-label="Low tyre pressure" data-more="sensor.car_rear_left_pressure" role="button" tabindex="0">/);
+  assert.match(root.html, /<span class="bchip st-warn" title="Low tyre pressure" aria-label="Low tyre pressure" data-more="sensor.car_rear_left_pressure" data-tile="status" role="button" tabindex="0">/);
   assert.match(root.html, /<span class="chip pill-echo warn" data-more="sensor.car_rear_left_pressure" role="button" tabindex="0"><ha-icon icon="mdi:car-tire-alert"><\/ha-icon>Low tyre pressure/);
   assert.match(root.html, /\.chips\.pill-echo, \.chip\.pill-echo \{ display: none; \}/);
   assert.match(root.html, /@container \(max-width: 200px\) \{ \.chips\.pill-echo \{ display: flex; \} \.chip\.pill-echo \{ display: inline-flex; \} \}/);
@@ -2392,4 +2392,94 @@ test("card editor: extra_tiles is an entity list while it holds entity IDs, YAML
   ed._config = { type: "custom:vehicle-card" };
   ed._valueChanged({ stopPropagation() {}, detail: { value: { extra_tiles: [], plate: "" } } });
   assert.deepEqual(Object.keys(ed._config), ["type"]);
+});
+
+// ── Driving status (issue #122) ──
+const notCharging = (config) => {
+  const m = miniCard(config);
+  delete m.states["binary_sensor.car_plugged_in"];
+  m.states["binary_sensor.car_charging"] = { state: "off", attributes: {} };
+  m.push = (patch = {}) => {
+    Object.assign(m.states, patch);
+    m.card.hass = { ...m.card._hass, states: { ...m.states } };
+  };
+  m.push();
+  return m;
+};
+const pillOf = (html) => {
+  const m = /<span class="bchip st-(\w+)" title="([^"]*)"([^>]*)>/.exec(html);
+  return [m[0], m[1], m[2], /data-more="([^"]*)"/.exec(m[3])?.[1]];
+};
+
+test("status pill: Driving after the mileage rises, back to Parked once driving_timeout has passed", () => {
+  // The card runs in its own context: its own Date.
+  const CardDate = vm.runInContext("Date", ctx);
+  const realNow = CardDate.now;
+  let now = realNow();
+  CardDate.now = () => now;
+  try {
+    const m = notCharging();
+    assert.equal(pillOf(m.root.html)[2], "Parked", "the mileage seen once tells nothing");
+    assert.equal(pillOf(m.root.html)[3], "device_tracker.car_location", "Parked opens the car's position");
+    m.push({ "sensor.car_mileage": { state: "987654", attributes: {} } });
+    const pill = pillOf(m.root.html);
+    assert.equal(pill[2], "Driving");
+    assert.equal(pill[1], "active");
+    assert.equal(pill[3], "device_tracker.car_location");
+    assert.match(m.root.html, /data-more="device_tracker.car_location" data-tile="status"/);
+    now += 4 * 60000;
+    m.card._update();
+    assert.equal(pillOf(m.root.html)[2], "Driving");
+    now += 2 * 60000;
+    m.card._update();
+    assert.equal(pillOf(m.root.html)[2], "Parked", "5 minutes without a rise: parked");
+    // A lower mileage (a reset or another car) is not driving.
+    m.push({ "sensor.car_mileage": { state: "1000", attributes: {} } });
+    assert.equal(pillOf(m.root.html)[2], "Parked");
+  } finally {
+    CardDate.now = realNow;
+  }
+});
+
+test("status pill: driving_timeout 0 turns the mileage detection off", () => {
+  const m = notCharging({ driving_timeout: 0 });
+  m.push({ "sensor.car_mileage": { state: "1001", attributes: {} } });
+  m.push({ "sensor.car_mileage": { state: "1002", attributes: {} } });
+  assert.equal(pillOf(m.root.html)[2], "Parked");
+  m.push({ "sensor.car_mileage": { state: "1000", attributes: {} } });
+});
+
+test("status pill: a moving binary sensor or a speed sensor of the car wins over the mileage", () => {
+  const m = notCharging();
+  const reg = (entity_id, translation_key) => ({ entity_id, device_id: "d1", platform: "renault", translation_key });
+  const entities = { ...m.card._hass.entities, "binary_sensor.car_moving": reg("binary_sensor.car_moving", "moving") };
+  m.states["binary_sensor.car_moving"] = { state: "on", attributes: { device_class: "moving" } };
+  m.card.hass = { ...m.card._hass, entities, states: { ...m.states } };
+  m.card._res = null;
+  m.card._update();
+  const pill = pillOf(m.root.html);
+  assert.equal(pill[2], "Driving");
+  assert.equal(pill[3], "binary_sensor.car_moving");
+  m.push({ "binary_sensor.car_moving": { state: "off", attributes: { device_class: "moving" } }, "sensor.car_mileage": { state: "999999", attributes: {} } });
+  assert.equal(pillOf(m.root.html)[2], "Parked", "the moving sensor says off");
+  m.push({ "sensor.car_mileage": { state: "1000", attributes: {} } });
+
+  const s = notCharging({ entities: { speed: "sensor.car_speed" } });
+  s.push({ "sensor.car_speed": { state: "42", attributes: { device_class: "speed" } } });
+  s.card._res = null;
+  s.card._update();
+  assert.equal(pillOf(s.root.html)[2], "Driving");
+  s.push({ "sensor.car_speed": { state: "0", attributes: { device_class: "speed" } } });
+  assert.equal(pillOf(s.root.html)[2], "Parked");
+});
+
+test("status pill: tile_options.status sets its own tap_action", () => {
+  const m = notCharging({ tile_options: { status: { tap_action: { action: "navigate", navigation_path: "#map" } } } });
+  const el = { dataset: { more: "device_tracker.car_location", tile: "status" } };
+  assert.deepEqual(m.card._actionCfg(el, "tap"), { action: "navigate", navigation_path: "#map" });
+  let sent = null;
+  m.card.dispatchEvent = (ev) => (sent = ev);
+  m.card._runAction(el, "tap");
+  assert.equal(sent.type, "hass-action");
+  assert.equal(sent.detail.config.tap_action.navigation_path, "#map");
 });
