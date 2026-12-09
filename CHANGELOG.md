@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.14.0 - 2026-12-09
+
+### Features
+- **Driving status** (#122): the status pill says **Driving** while the car moves, instead of always **Parked**. The card reads a `moving` binary sensor of the car, else its speed sensor, else watches the mileage: Driving for `driving_timeout` minutes (5 by default, `0`: off) after it rises — only a rise seen with the dashboard open counts, not a restart of Home Assistant. `entities` takes a `moving` or `speed` sensor of another device (a GPS tracker). `driving_timeout` is in the visual editor, translated into the 22 languages.
+- **Status pill action** (#122): a tap on the pill opens the car's position (its map) while driving or parked, the door, the air conditioning or the range when they set it, as before the lock, the charge…; `tile_options.status` gives it its own `tap_action` / `hold_action` (a pop-up, for example).
+
 ## 3.13.0 - 2026-12-03
 
 ### Features

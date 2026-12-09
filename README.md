@@ -65,7 +65,7 @@ Pick the vehicle, the card finds all its entities by itself, whatever the integr
 
 - Range, fuel level, battery level, mileage, outside temperature and tyre pressure (front left, front right, rear left, rear right): whatever your car exposes
 - Fuel gauge when you set the tank capacity, a low range warning (fuel plus battery range on a plug-in hybrid) and an optional low tyre pressure warning
-- Charging status and time left, plug, lock, door and air conditioning status
+- Charging status and time left, plug, lock, door and air conditioning status, and **Driving** while the car moves (see [Status pill](#status-pill))
 - Location with the time of the last update; tap it to open the map
 - Action buttons for every button of the vehicle (horn, flash lights, air conditioning, start/stop charge, refresh…), pressed with a confirmation tap, and the charge mode picker for electric cars
 - **Extra buttons** of your choice (`buttons`): a switch, a script, a scene, a lock, a climate, your wallbox… toggled, run or locked from the card with the same confirmation tap
@@ -266,6 +266,35 @@ tile_options:
 
 The action buttons and the lease section keep their own behaviour.
 
+### Status pill
+
+The pill after the title gives the car's status: offline, a door open, **Driving**, unlocked, low range, low tyre pressure, charging, air conditioning on, locked, plugged in or unplugged, else **Parked**. The card tells that the car is driving from, in this order:
+
+1. a `moving` binary sensor of the car (a GPS tracker's, Tesla's…), on or off;
+2. else a speed sensor of the car, above 0;
+3. else a rise of the mileage: the pill says **Driving** for `driving_timeout` minutes (5 by default, `0` turns it off) after the mileage goes up. Only a rise seen while the dashboard is open counts, not a restart of Home Assistant; with an integration that reads the car every few minutes, the pill can say Driving a few minutes after you park.
+
+A sensor of another device (your GPS tracker) can be set in `entities` (`moving`, `speed`).
+
+A tap on the pill opens its entity: the car's position (its map) while driving or parked, else the lock, the door, the charge… `tile_options.status` gives it its own action, a pop-up for example:
+
+```yaml
+entities:
+  moving: binary_sensor.gps_tracker_moving
+tile_options:
+  status:
+    tap_action:
+      action: fire-dom-event
+      browser_mod:
+        service: browser_mod.popup
+        data:
+          title: Car
+          content:
+            type: map
+            entities:
+              - device_tracker.car_location
+```
+
 ### Extra tiles
 
 `extra_tiles` adds any entity as a tile after the card's own: one your integration exposes but the card does not show (alarm, speed, fuel left in litres and in %, battery health…), or an entity of another device. Each tile takes its name (without the vehicle's name), its icon and its state from Home Assistant; a state in % gets a bar. The `tiles` option does not hide them.
@@ -414,6 +443,7 @@ entities:
 | `tiles` | ❌ | All | Tiles to show, in the card's order: `battery_level`, `battery_autonomy`, `fuel_autonomy`, `fuel` (fuel quantity or level), `mileage`, `outside_temperature`, `tyres`; a tile without data is not shown either. `[]` for no tiles. The mini card follows it for its battery and range tiles |
 | `fuel_tank_capacity` | ❌ | — | Tank capacity in litres; shows the fuel gauge |
 | `low_range` | ❌ | `100` | Range (km) below which the card shows a low range warning; `0` turns it off. Converted when the range sensor reads miles. On a plug-in hybrid it is compared with the fuel plus battery range, so an empty battery alone does not warn |
+| `driving_timeout` | ❌ | `5` | Minutes the status pill says **Driving** after the mileage rises, when the car has no `moving` or speed sensor; `0` turns it off. See [Status pill](#status-pill) |
 | `low_tyre_pressure` | ❌ | — | Tyre pressure (bar, whatever unit the sensors use) below which the tyre tile and a chip show a warning; empty or `0` turns it off |
 | `show_plate` | ❌ | `true` | Show the licence plate (when the device name is a registration of the plate's country, or with `plate`) |
 | `plate` | ❌ | — | Registration typed by hand, for an integration that does not give it in the device name; one in the usual format of `plate_country` is written as on its plates (French `AB123CD` → `AB-123-CD`), any other is shown as typed. See [Licence plate](#licence-plate) |
@@ -427,7 +457,7 @@ entities:
 | `tap_action` | ❌ | `more-info` | Action on a tap on a tile, chip or row ([Home Assistant actions](https://www.home-assistant.io/dashboards/actions/)); `action: none` for no dialog |
 | `hold_action` | ❌ | `none` | Action on a press held for half a second on a tile, chip or row |
 | `extra_tiles` | ❌ | — | Extra tiles after the card's own: a list of entity IDs, or of objects with `entity` and optional `name`, `icon`, `bar` (`false`: no bar under a state in %), `tap_action`, `hold_action`. In the visual editor while it is a list of entity IDs. See [Extra tiles](#extra-tiles) |
-| `tile_options` | ❌ | — | YAML only. Per tile (`battery_level`, `battery_autonomy`, `fuel_autonomy`, `fuel`, `mileage`, `outside_temperature`, `tyres`): `name`, `icon`, `tap_action`, `hold_action` (see [Tiles: names, icons and actions](#tiles-names-icons-and-actions)) |
+| `tile_options` | ❌ | — | YAML only. Per tile (`battery_level`, `battery_autonomy`, `fuel_autonomy`, `fuel`, `mileage`, `outside_temperature`, `tyres`): `name`, `icon`, `tap_action`, `hold_action` (see [Tiles: names, icons and actions](#tiles-names-icons-and-actions)); `status`: the status pill's `tap_action` and `hold_action` (see [Status pill](#status-pill)) |
 | `buttons` | ❌ | — | Extra action buttons: a list of entity IDs (`button`, `switch`, `input_boolean`, `script`, `scene`, `automation`, `lock`, `climate`, `light`, `fan`, `cover`…), after the vehicle's own buttons. A tap presses, runs, locks / unlocks or toggles the entity, after the confirmation tap |
 | `show_data_plan` | ❌ | `true` | Show the Orange Internet On the move section when a data plan is found, and the connected services subscription of the car |
 | `data_plan_device_id` | ❌ | Auto | Orange Internet On the move device; found from the vehicle model when empty |
@@ -436,7 +466,7 @@ entities:
 | `show_lease_margin` | ❌ | `true` | Show the kilometre margin next to the lease status when you are within the allowance. `false` hides that (fluctuating) value — the over-allowance and warning messages still show, and the section still opens from the chevron |
 | `lease` | ❌ | — | Lease tracking: `start_date` (`YYYY-MM-DD`), `duration` (months) and `km_per_year` are required to show it; `start_mileage` (km at delivery) defaults to `0`; `forecast`: `90` or `30` to project from the last days (average since the start by default); `extra_km_cost`: cost per extra km |
 | `language` | ❌ | Auto | Force language: `en`, `fr`, `de`, `es`, `sr`, `sr-Latn`, `it`, `nl`, `pt`, `pl`, `ro`, `da`, `sv`, `bg`, `ru`, `uk`, `hu`, `sk`, `cs`, `sl`, `lv` or `el` (auto-detects from HA settings) |
-| `entities` | ❌ | Auto | Override detected entities: `mileage`, `fuel_autonomy`, `fuel_quantity`, `fuel_level`, `battery_level`, `battery_autonomy`, `outside_temperature`, `location`. `outside_temperature` takes any temperature sensor, for example an outdoor sensor of your home when the car has none |
+| `entities` | ❌ | Auto | Override detected entities: `mileage`, `fuel_autonomy`, `fuel_quantity`, `fuel_level`, `battery_level`, `battery_autonomy`, `outside_temperature`, `location`, `moving` (a binary sensor), `speed`. `outside_temperature` takes any temperature sensor, for example an outdoor sensor of your home when the car has none |
 
 ## Mini card
 

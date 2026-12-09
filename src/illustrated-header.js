@@ -12,6 +12,8 @@ import { rnInDialog } from "./renault-mini-card.js";
 import { RnI18n } from "./i18n/tables.js";
 
 export var RN_NO_VALUE = ['unavailable', 'unknown', ''];
+// Per mileage entity, the last mileage seen and when it last rose (shared by every card of the page).
+export var RN_MILEAGE_SEEN = {};
 export function rnIsNight(hass, config) {
   var theme = config?.illustration_theme;
   if (theme === 'night') return true;
@@ -478,6 +480,8 @@ export class RenaultCard extends HTMLElement {
   _timeSig(r) {
     var out = [new Date().toDateString()];
     var ent = r.ent;
+    // Driving after a mileage change ends with the clock.
+    out.push(this._driving(ent));
     if (this._config.show_location && this._st(ent.location)) {
       var lastId = this._avail(ent.location_last_activity) ? ent.location_last_activity : null;
       var last = lastId ? new Date(this._val(lastId)) : new Date(this._st(ent.location).last_updated || '');
@@ -492,6 +496,24 @@ export class RenaultCard extends HTMLElement {
       if (!Number.isNaN(end.getTime())) out.push(Math.ceil((end.getTime() - Date.now()) / 86400000));
     }
     return out;
+  }
+
+  // Driving: the moving binary sensor when the car has one, else its speed; else a rise of the mileage seen
+  // in the last driving_timeout minutes (5 by default, 0: off). Only a rise seen while the page is open counts,
+  // not the mileage's last_changed, which Home Assistant resets at each restart (issue #122).
+  _driving(ent) {
+    if (this._avail(ent.moving)) return this._val(ent.moving) === 'on';
+    var speed = this._num(ent.speed);
+    if (speed != null) return speed > 0;
+    var minutes = Number(this._config.driving_timeout ?? 5);
+    if (!ent.mileage || !(minutes > 0)) return false;
+    var km = this._num(ent.mileage);
+    if (km == null) return false;
+    var seen = RN_MILEAGE_SEEN[ent.mileage];
+    if (!seen) seen = RN_MILEAGE_SEEN[ent.mileage] = { km: km, at: 0 };
+    else if (km > seen.km) { seen.km = km; seen.at = Date.now(); }
+    else if (km < seen.km) { seen.km = km; seen.at = 0; }
+    return seen.at > 0 && Date.now() - seen.at < minutes * 60000;
   }
 
   _duration(minutes) {
@@ -662,7 +684,8 @@ export class RenaultCard extends HTMLElement {
 
   // The status pill: a dot and the car's status, in the colour of the header icon.
   _pill(st) {
-    var more = st.entity ? ` data-more="${rnEsc(st.entity)}" role="button" tabindex="0"` : '';
+    // data-tile="status": tile_options.status sets its own tap_action / hold_action.
+    var more = st.entity ? ` data-more="${rnEsc(st.entity)}" data-tile="status" role="button" tabindex="0"` : '';
     return `<span class="bchip st-${st.level}" title="${rnEsc(st.pill)}" aria-label="${rnEsc(st.pill)}"${more}><span class="dot"></span><span class="bchip-text">${rnEsc(st.pill)}</span></span>`;
   }
 
@@ -685,9 +708,12 @@ export class RenaultCard extends HTMLElement {
     var lowRange = this._lowRange(ent);
     var hvac = this._val(ent.hvac_status) === 'on';
     var plug = this._avail(ent.plugged_in) ? (this._val(ent.plugged_in) === 'on' ? 'plugged' : 'unplugged') : null;
-    // The status pill: what sets the icon's colour first (offline, then what needs a look, then charging, the air
-    // conditioning), else the lock or the plug, else parked.
-    pill = offline ? 'offline' : doors ? 'doors_open' : unlocked ? 'unlocked' : lowRange ? 'low_range' : lowTyres.length ? 'low_tyre_pressure'
+    var driving = !charging && this._driving(ent);
+    // Unlocked while driving is no alert (many cars lock only once parked).
+    if (driving) unlocked = false;
+    // The status pill: what sets the icon's colour first (offline, an open door, then driving, what needs a look,
+    // charging, the air conditioning), else the lock or the plug, else parked.
+    pill = offline ? 'offline' : doors ? 'doors_open' : driving ? 'driving' : unlocked ? 'unlocked' : lowRange ? 'low_range' : lowTyres.length ? 'low_tyre_pressure'
       : charging ? 'charging' : hvac ? 'hvac_on' : lockId ? 'locked' : plug || 'parked';
     // The subtitle: the rest, without the pill's word.
     if (charging) {
@@ -710,7 +736,7 @@ export class RenaultCard extends HTMLElement {
     if (offline) level = 'err';
     else if (unlocked || doors || lowRange || lowTyres.length) level = 'warn';
     else if (charging) level = 'ok';
-    else if (hvac) level = 'active';
+    else if (driving || hvac) level = 'active';
     var charger = null;
     if (charging) charger = 'charging';
     else if (plug) charger = plug;
@@ -719,8 +745,12 @@ export class RenaultCard extends HTMLElement {
     var shown = this._bodyShows(ent);
     parts = parts.filter((part) => !shown.chips.some((t) => t === part || t.indexOf(part) >= 0));
     // The entity behind the pill: a tap on it opens it, as the body's chip saying the same (hidden then) did.
+    // Driving and parked open the car's position (its map), else what tells it.
+    var where = this._avail(ent.location) ? ent.location : null;
+    var drivingId = [ent.moving, ent.speed].find((id) => this._avail(id)) || where || ent.mileage;
     var pillEntity = { locked: lockId, unlocked: lockId, offline: ent.cellular, low_tyre_pressure: lowTyres[0], charging: ent.charging,
-      plugged: ent.plugged_in, unplugged: ent.plugged_in }[pill] || null;
+      plugged: ent.plugged_in, unplugged: ent.plugged_in, doors_open: ent.doors.find((id) => this._val(id) === 'on'), hvac_on: ent.hvac_status,
+      low_range: this._num(ent.fuel_autonomy) != null ? ent.fuel_autonomy : ent.battery_autonomy, driving: drivingId, parked: where }[pill] || null;
     return { level: level, pill: pill ? this._t(pill) : '', entity: pillEntity, text: parts.join(' · '), charger: charger };
   }
 
