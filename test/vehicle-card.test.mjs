@@ -2483,3 +2483,14 @@ test("status pill: tile_options.status sets its own tap_action", () => {
   assert.equal(sent.type, "hass-action");
   assert.equal(sent.detail.config.tap_action.navigation_path, "#map");
 });
+
+test("charter: no filled button — the action buttons and the map popup's are outlined on a see-through face", () => {
+  // Every rule of the bundle that styles a button (outside of hover) leaves its face see-through.
+  for (const [, sel, body] of source.matchAll(/'([^'{}]*\.(?:btn|pbtn)\b[^'{}]*)\{([^}']*)\}/g)) {
+    if (/:hover/.test(sel)) continue;
+    const bg = body.match(/background(?:-color)?:\s*([^;]+)/);
+    if (bg) assert.equal(bg[1].trim(), "transparent", `${sel.trim()} is filled: ${bg[1]}`);
+  }
+  assert.match(source, /' padding: 6px 11px; border-radius: 18px; background: transparent; border: 1px solid color-mix\(in srgb, var\(--primary-text-color, #212121\) 18%, transparent\);/);
+  assert.match(source, /'\.btn\.armed \{ border-color: color-mix\(in srgb, var\(--rn-accent\) 60%, transparent\);/);
+});
