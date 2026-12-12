@@ -886,11 +886,14 @@ export class RenaultMapCard extends HTMLElement {
       '.popup td:last-child { text-align: right; }',
       '.pactions { display: flex; gap: 6px; margin-top: 10px; }',
       // Leaflet colours every link in the map: the selector must outrank '.leaflet-container a'.
-      '.leaflet-container .pbtn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 10px; border-radius: 16px; border: none; cursor: pointer;' +
-        ' font: inherit; font-size: 13px; font-weight: 500; text-decoration: none; background: color-mix(in srgb, var(--primary-color, #03a9f4) 16%, transparent); color: ' + rnInk('var(--primary-color, #03a9f4)') + '; }',
+      // No filled button (ha-* charter): outlined on a see-through face, the main one (not .alt) in the accent color.
+      '.leaflet-container .pbtn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 6px 9px; border-radius: 18px; box-sizing: border-box; cursor: pointer;' +
+        ' font: inherit; font-size: 13px; font-weight: 500; text-decoration: none; background: transparent;' +
+        ' border: 1px solid color-mix(in srgb, var(--primary-color, #03a9f4) 60%, transparent); color: ' + rnInk('var(--primary-color, #03a9f4)') + '; }',
       '.leaflet-container .pbtn:not(.alt) ha-icon { color: var(--primary-color, #03a9f4); }',
-      '.leaflet-container .pbtn:hover { background: color-mix(in srgb, var(--primary-color, #03a9f4) 24%, transparent); }',
-      '.leaflet-container .pbtn.alt { background: var(--secondary-background-color, rgba(128,128,128,0.12)); color: var(--primary-text-color, #212121); }',
+      '.leaflet-container .pbtn:hover { background: color-mix(in srgb, var(--primary-color, #03a9f4) 8%, transparent); }',
+      '.leaflet-container .pbtn.alt { border-color: color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); color: var(--primary-text-color, #212121); }',
+      '.leaflet-container .pbtn.alt:hover { border-color: color-mix(in srgb, var(--primary-color, #03a9f4) 40%, transparent); }',
       '.pbtn ha-icon { --mdc-icon-size: 18px; }',
     ].join('\n');
   }

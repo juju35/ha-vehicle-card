@@ -1404,15 +1404,19 @@ export class RenaultCard extends HTMLElement {
         ' background: var(--secondary-background-color, rgba(128,128,128,0.1)) url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\'%3E%3Cpath fill=\'%23888\' d=\'M7 10l5 5 5-5z\'/%3E%3C/svg%3E") no-repeat right 8px center / 20px; }' +
       '.actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px; }' +
       'button { font: inherit; cursor: pointer; border: none; }' +
-      '.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 500; min-width: 0;' +
-        ' padding: 7px 12px; border-radius: 10px; background: var(--secondary-background-color, rgba(128,128,128,0.1)); color: var(--primary-text-color); }' +
+      // No filled button (ha-* charter): an outline on a see-through face, 1 px less padding for it (same size); the
+      // armed one and a press result outlined in their color, the icon in that color.
+      '.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 500; min-width: 0; box-sizing: border-box;' +
+        ' padding: 6px 11px; border-radius: 18px; background: transparent; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent);' +
+        ' color: var(--primary-text-color); }' +
+      '.btn:hover { background: color-mix(in srgb, var(--rn-accent) 8%, transparent); border-color: color-mix(in srgb, var(--rn-accent) 40%, transparent); }' +
       '.btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
       '.btn ha-icon { --mdc-icon-size: 20px; flex-shrink: 0; }' +
-      '.btn.armed { background: color-mix(in srgb, var(--rn-accent) 16%, transparent); color: ' + rnInk('var(--rn-accent)') + '; }' +
+      '.btn.armed { border-color: color-mix(in srgb, var(--rn-accent) 60%, transparent); color: ' + rnInk('var(--rn-accent)') + '; }' +
       '.btn.armed ha-icon { color: var(--rn-accent); }' +
       '.btn.on ha-icon { color: var(--rn-accent); }' +
-      '.btn.ok { background: color-mix(in srgb, ' + RN_OK + ' 15%, transparent); color: ' + rnInk(RN_OK) + '; }' +
-      '.btn.err { background: color-mix(in srgb, ' + RN_ERR + ' 15%, transparent); color: ' + rnInk(RN_ERR) + '; }' +
+      '.btn.ok { border-color: color-mix(in srgb, ' + RN_OK + ' 60%, transparent); color: ' + rnInk(RN_OK) + '; }' +
+      '.btn.err { border-color: color-mix(in srgb, ' + RN_ERR + ' 60%, transparent); color: ' + rnInk(RN_ERR) + '; }' +
       '.btn.ok ha-icon { color: ' + RN_OK + '; }' +
       '.btn.err ha-icon { color: ' + RN_ERR + '; }' +
       'select.ok { border-color: ' + RN_OK + '; }' +
@@ -1445,14 +1449,11 @@ export class RenaultCard extends HTMLElement {
         ' .row .when { grid-column: 1 / -1; }' +
         ' .tile { padding-left: 8px; padding-right: 8px; }' +
       ' }' +
-      '.btn.armed:hover { background: color-mix(in srgb, var(--rn-accent) 24%, transparent); }' +
-      // flat: drop the grey surface behind the inner blocks for a clean, uniform card. The status
-      // colours (armed, ok, err, warn) keep their background through higher specificity; neutral
-      // buttons and the select fall back to an outline so they still read as tappable.
+      // flat: drop the grey surface behind the inner blocks for a clean, uniform card (the buttons are outlined
+      // already); the select falls back to an outline so that it still reads as tappable.
       (this._config && this._config.flat
         ? '.tile, .row, .plan, .lease, .fig, .chip { background-color: transparent; }' +
           '.fig { border: 1px solid var(--divider-color, rgba(128,128,128,0.2)); }' +
-          '.btn { background: transparent; border: 1px solid var(--divider-color, rgba(128,128,128,0.25)); }' +
           'select { background-color: transparent; }'
         : '') +
     '</style>';
