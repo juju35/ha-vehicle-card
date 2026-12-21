@@ -2,7 +2,7 @@
 // Creates the editor's ha-form once (shared by both editors).
 import { pickerDefine } from "./card-picker.js";
 import { rnCurrencySymbol, rnIntlLang, rnPickerLang, rnResolveLang, rnT } from "./i18n-helpers.js";
-import { RN_LANGUAGE_FIELD, RN_OVERRIDABLE } from "./entity-discovery.js";
+import { RN_LANGUAGE_FIELD, RN_OVERRIDABLE, RN_PLATFORMS } from "./entity-discovery.js";
 import { RN_SEVERITY } from "./lease-tracking.js";
 import { RN_LEASE_FIGS, RN_TILES } from "./renault-card.js";
 import { RenaultCard } from "./illustrated-header.js";
@@ -17,6 +17,10 @@ export function rnEnsureForm(editor) {
 }
 
 export var RN_EDITOR_DEFAULTS = { illustration: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_logo: true, show_image: true, show_plate: true, show_chips: true, show_location: true, show_actions: true, show_data_plan: true, low_range: 100, driving_timeout: 5, expand_lease: false, show_lease_margin: true, plate_country: 'F' };
+
+// The devices the editor offers: any device with a device_tracker, and the ones the card finds by itself — a sensor of a
+// supported integration, which may give no location (vag_connect reading only the EU Data Act portal).
+export var RN_VEHICLE_FILTER = [{ domain: 'device_tracker' }].concat(RN_PLATFORMS.map((integration) => ({ integration, domain: 'sensor' })));
 
 export class RenaultCardEditor extends HTMLElement {
   setConfig(config) {
@@ -53,8 +57,7 @@ export class RenaultCardEditor extends HTMLElement {
     var domains = { mileage: 'sensor', fuel_autonomy: 'sensor', fuel_quantity: 'sensor', battery_level: 'sensor',
       battery_autonomy: 'sensor', outside_temperature: 'sensor', location: 'device_tracker' };
     return [
-      // Any vehicle: a device with a device_tracker (the supported integrations are found without it)
-      { name: 'device_id', selector: { device: { entity: [{ domain: 'device_tracker' }] } } },
+      { name: 'device_id', selector: { device: { entity: RN_VEHICLE_FILTER } } },
       {
         type: 'grid', name: '', schema: [
           { name: 'name', selector: { text: {} } },

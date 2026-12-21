@@ -306,6 +306,15 @@ test("card editor offers fr, en, de, es, sr, sr-Latn, it, nl, pt, pl and the 12 
   assert.equal(ed._lang(), "de");
 });
 
+test("card editor: a vehicle of a supported integration without a device_tracker can be picked", () => {
+  const ed = Object.create(defined["renault-card-editor"].prototype);
+  ed._config = {};
+  ed._hass = { language: "en" };
+  const { entity } = ed._schema().find((f) => f.name === "device_id").selector.device;
+  assert.ok(entity.some((f) => f.domain === "device_tracker" && !f.integration));
+  assert.ok(entity.some((f) => f.integration === "vag_connect" && f.domain === "sensor"));
+});
+
 test("card editor: device_id picker, entity stays YAML only and is kept by an edit", () => {
   const Editor = defined["renault-card-editor"];
   const ed = Object.create(Editor.prototype);
