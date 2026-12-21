@@ -19,8 +19,10 @@ export function rnEnsureForm(editor) {
 export var RN_EDITOR_DEFAULTS = { illustration: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_logo: true, show_image: true, show_plate: true, show_chips: true, show_location: true, show_actions: true, show_data_plan: true, low_range: 100, driving_timeout: 5, expand_lease: false, show_lease_margin: true, plate_country: 'F' };
 
 // The devices the editor offers: any device with a device_tracker, and the ones the card finds by itself — a sensor of a
-// supported integration, which may give no location (vag_connect reading only the EU Data Act portal).
-export var RN_VEHICLE_FILTER = [{ domain: 'device_tracker' }].concat(RN_PLATFORMS.map((integration) => ({ integration, domain: 'sensor' })));
+// supported integration, which may give no location (vag_connect reading only the EU Data Act portal). Not Tesla's:
+// they also have energy sites and wall connectors, with sensors, and their cars have a device_tracker.
+export var RN_TESLA = ['tesla_fleet', 'teslemetry', 'tessie'];
+export var RN_VEHICLE_FILTER = [{ domain: 'device_tracker' }].concat(RN_PLATFORMS.filter((p) => RN_TESLA.indexOf(p) < 0).map((integration) => ({ integration, domain: 'sensor' })));
 
 export class RenaultCardEditor extends HTMLElement {
   setConfig(config) {

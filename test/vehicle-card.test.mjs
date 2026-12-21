@@ -313,6 +313,7 @@ test("card editor: a vehicle of a supported integration without a device_tracker
   const { entity } = ed._schema().find((f) => f.name === "device_id").selector.device;
   assert.ok(entity.some((f) => f.domain === "device_tracker" && !f.integration));
   assert.ok(entity.some((f) => f.integration === "vag_connect" && f.domain === "sensor"));
+  assert.ok(!entity.some((f) => /^tes/.test(f.integration || "")), "Tesla's energy sites left out");
 });
 
 test("card editor: device_id picker, entity stays YAML only and is kept by an edit", () => {

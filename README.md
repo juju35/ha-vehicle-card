@@ -114,7 +114,7 @@ The card picks the vehicle's entities by their translation keys (and entity IDs)
 | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/brands/polestar.svg" alt="" width="16"> [Polestar](https://github.com/leeyuentuen/polestar_api), <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/fordpass.png" alt="" width="16"> [FordPass](https://github.com/itchannel/fordpass-ha) | Polestar, Ford | — |
 | Any other integration | Any car with a `device_tracker` and sensors | Your own `image` |
 
-A vehicle of these integrations can be picked even when it gives no location (a SEAT, CUPRA or Volkswagen read by VW Group Connect through the EU Data Act portal only, say): it is only missing from the map card.
+A vehicle of these integrations (Tesla's apart) can be picked even when it gives no location (a SEAT, CUPRA or Volkswagen read by VW Group Connect through the EU Data Act portal only, say): it is only missing from the map card.
 
 Optional integrations:
 
