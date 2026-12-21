@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.14.3 - 2026-12-21
+
+### Fixes
+- The visual editor also offers the vehicles of the supported integrations that give no location, such as a SEAT, CUPRA or Volkswagen that VW Group Connect reads through the EU Data Act portal only (juju35/ha-vehicle-panel#27). The card already showed them with `device_id` set in YAML. The map card still needs a location.
+
 ## 3.14.2 - 2026-12-21
 
 ### Fixes
