@@ -166,7 +166,7 @@ Add the card from the dashboard (**Add card → Vehicle Card**). The first vehic
 
 The card shows the picture of your vehicle automatically, with nothing to set up, when its integration gives one:
 
-- Renault: the official MyRenault photo, with the [`renault_picture`](https://github.com/juju35/ha-renault-picture) integration
+- Renault: the official MyRenault photo, with the [`renault_picture`](https://github.com/juju35/ha-renault-picture) integration (its `image` entity, served by Home Assistant, else its sensor's URL)
 - Volvo: the picture the built-in integration returns (`volvo.get_image_url` action, Home Assistant 2025.9 or later)
 - Volkswagen group (vag_connect), Uconnect: the integration's `image` entity of the car (Kia / Hyundai's surround view cameras are skipped)
 - Stellantis Vehicles, Toyota: the picture of the vehicle's `device_tracker`

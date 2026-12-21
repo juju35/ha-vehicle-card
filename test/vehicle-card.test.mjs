@@ -1691,10 +1691,17 @@ test("mini card: a plug-in hybrid under low_range warns on the battery range til
   assert.doesNotMatch(tileOf(root.html, "sensor.car_battery_autonomy"), /warn/);
 });
 
-test("photo: the renault_picture sensor wins over its image entity, whose rotating token does not re-render", () => {
+test("photo: the renault_picture image entity wins over its sensor, and its rotating token does not re-render", () => {
   const sensor = { entity_id: "sensor.car_picture", device_id: "d1", platform: "renault_picture" };
   const image = { entity_id: "image.car_picture", device_id: "d1", platform: "renault_picture" };
-  assert.equal(ctx.rnPhotoEntity({ entities: { "image.car_picture": image, "sensor.car_picture": sensor } }, "d1"), "sensor.car_picture");
+  const both = { "image.car_picture": image, "sensor.car_picture": sensor };
+  const served = { state: "2026-11-08T10:00:00", attributes: { entity_picture: "/api/image_proxy/image.car_picture?token=t1" } };
+  assert.equal(ctx.rnPhotoEntity({ entities: both, states: { "image.car_picture": served } }, "d1"), "image.car_picture");
+  // No picture served (unavailable, disabled): the sensor's URL.
+  assert.equal(ctx.rnPhotoEntity({ entities: both, states: { "image.car_picture": { state: "unavailable", attributes: {} } } }, "d1"), "sensor.car_picture");
+  assert.equal(ctx.rnPhotoEntity({ entities: both, states: {} }, "d1"), "sensor.car_picture");
+  // The time of the picture is in its URL: a new picture is redrawn.
+  assert.equal(ctx.rnPhotoUrl({ states: { "image.car_picture": served } }, "image.car_picture"), "/api/image_proxy/image.car_picture?token=t1&state=2026-11-08T10%3A00%3A00");
   assert.equal(ctx.rnPhotoEntity({ entities: { "image.car_picture": image } }, "d1"), "image.car_picture");
   assert.equal(ctx.rnPhotoKey("/api/image_proxy/image.car_picture?token=abc"), "/api/image_proxy/image.car_picture");
   assert.equal(ctx.rnPhotoKey("/x?a=1&token=abc&b=2"), "/x?a=1&b=2");
@@ -1724,6 +1731,45 @@ test("photo: the renault_picture sensor wins over its image entity, whose rotati
   const sig = map._signature();
   map._hass = { entities, devices, states: { ...states, "image.car_picture": pic("t2") } };
   assert.equal(map._signature(), sig);
+});
+
+test("photo: a picture that failed to load is asked again, with the current token", () => {
+  const on = {};
+  const root = { addEventListener: (type, fn, capture) => { assert.equal(capture, true); on[type] = fn; } };
+  const card = { _hass: { states: { "image.car": { state: "T", attributes: { entity_picture: "/api/image_proxy/image.car?token=new" } } } } };
+  const picture = (localName, attr, url) => ({
+    localName, isConnected: true, attrs: { [attr]: url }, sets: 0,
+    getAttribute(n) { return this.attrs[n] ?? null; },
+    removeAttribute(n) { delete this.attrs[n]; },
+    setAttribute(n, v) { this.attrs[n] = v; this.sets++; },
+  });
+  const delays = [];
+  let run = null;
+  const { setTimeout: before } = ctx;
+  ctx.setTimeout = (fn, ms) => { run = fn; delays.push(ms); return 1; };
+  try {
+    ctx.rnWatchPictures(card, root);
+    const img = picture("img", "src", "/api/image_proxy/image.car?token=old&state=T");
+    on.error({ target: img });
+    run();
+    assert.equal(img.attrs.src, "/api/image_proxy/image.car?token=new&state=T");
+    on.error({ target: img });
+    assert.deepEqual(delays, [2000, 5000]);
+    on.load({ target: img });
+    assert.equal(img._rnFails, 0);
+    // Any other URL is asked again as it is; off the page, once the card is back.
+    const scene = picture("image", "href", "https://example.com/car.png");
+    on.error({ target: scene });
+    scene.isConnected = false;
+    run();
+    assert.equal(scene.sets, 0);
+    ctx.rnRetryPictures(card, { querySelectorAll: () => [img, scene] });
+    assert.equal(scene.sets, 1);
+    assert.equal(scene.attrs.href, "https://example.com/car.png");
+    assert.equal(img.sets, 1);
+  } finally {
+    ctx.setTimeout = before;
+  }
 });
 
 test("charging remaining time follows the sensor's unit (s, min, h, d, none)", () => {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.14.2 - 2026-12-21
+
+### Fixes
+- **The vehicle's picture no longer goes missing** (full, mini and map cards): with Renault Picture, the cards show its `image` entity, which Home Assistant downloads once and serves itself, instead of asking Renault's server from every browser; the sensor's URL is still used when that entity is missing or disabled.
+- A picture that fails to load, of any brand, is asked again (after 2 s, then less and less often, and when the card comes back on screen) instead of staying blank until the page is reloaded.
+
 ## 3.14.1 - 2026-12-12
 
 ### Fixes

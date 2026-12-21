@@ -3,7 +3,7 @@
 // only the map tiles come from the network. Same base maps as ha-carburants-france.
 import { RENAULT_CARD_VERSION, RN_LEAFLET_CSS, RN_RENAULT_LOGO, pickerDefine } from "./card-picker.js";
 import { rnEsc, rnIntlLang, rnRelative, rnResolveLang, rnT } from "./i18n-helpers.js";
-import { RN_LANGUAGE_FIELD, RN_ROLES, rnBrandHtml, rnBrandKey, rnDeviceEntities, rnFindRole, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnStateless, rnStillStateless, rnVehicles } from "./entity-discovery.js";
+import { RN_LANGUAGE_FIELD, RN_ROLES, rnBrandHtml, rnBrandKey, rnDeviceEntities, rnFindRole, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnRetryPictures, rnStateless, rnStillStateless, rnVehicles, rnWatchPictures } from "./entity-discovery.js";
 import { rnInk } from "./lease-tracking.js";
 import { RN_NO_VALUE, RN_PILL_STYLE, RN_SCENE_STYLE, RenaultCard, rnIsNight, rnMorph, rnSceneSvg, rnUid } from "./illustrated-header.js";
 import { rnEnsureForm } from "./renault-card-editor.js";
@@ -214,6 +214,7 @@ export class RenaultMapCard extends HTMLElement {
   }
 
   connectedCallback() {
+    rnRetryPictures(this, this._root);
     if (!this._map) return;
     if (this._fsLink && !this._onFsChange) this._bindFs();
     if (this._resizeObserver) this._resizeObserver.observe(this._root.querySelector('.map'));
@@ -333,6 +334,7 @@ export class RenaultMapCard extends HTMLElement {
   _ensureShell() {
     if (this._root) return;
     this._root = this.attachShadow({ mode: 'open' });
+    rnWatchPictures(this, this._root);
     this._root.innerHTML =
       '<style>' + RN_LEAFLET_CSS + '</style><style class="mlcss"></style>' +
       '<style>' + RenaultMapCard._styles() + '</style>' +
@@ -744,12 +746,14 @@ export class RenaultMapCard extends HTMLElement {
         iconSize: null,
         iconAnchor: [0, 0],
       });
+      // Without the picture's access token, which changes every few minutes.
+      var pinKey = pinHtml.replace(/token=[^&"]*/, '');
       var marker = markers[v.deviceId];
       if (marker) {
         delete markers[v.deviceId];
         marker.setLatLng([v.lat, v.lon]);
         // The same pin (a vehicle that only moved): its element, photo included, is kept.
-        if (marker._rnIconHtml !== pinHtml) marker.setIcon(icon);
+        if (marker._rnIconKey !== pinKey) marker.setIcon(icon);
         marker.setPopupContent(this._popup(v));
       } else {
         marker = L.marker([v.lat, v.lon], { icon: icon, riseOnHover: true });
@@ -762,7 +766,7 @@ export class RenaultMapCard extends HTMLElement {
         marker.addTo(this._layer);
       }
       marker._rnId = v.deviceId;
-      marker._rnIconHtml = pinHtml;
+      marker._rnIconKey = pinKey;
       marker._rnVehicle = v;
       this._markers[v.deviceId] = marker;
       points.push([v.lat, v.lon]);

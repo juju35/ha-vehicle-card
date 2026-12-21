@@ -261,11 +261,12 @@ export function rnFindDataPlan(hass, vehicleDevice) {
   });
 }
 
-// Official MyRenault photo exposed by the renault_picture integration: a sensor on the same device
-// as the renault integration, holding the picture URL. The entity walk is split out so the main
+// Official MyRenault photo exposed by the renault_picture integration, on the same device as the renault
+// integration: an image entity, and a sensor holding the picture URL. The entity walk is split out so the main
 // card can resolve it once (in _resolve, cached by _resolved) and only read its state afterwards.
-// The sensor comes first: the integration's image entity has an entity_picture whose access token
-// changes every few minutes.
+// The image entity comes first: Home Assistant downloads the picture once and serves it, while the sensor's
+// URL makes every browser ask Renault's 3D server, which does not always answer. Its access token changes
+// every few minutes: see rnPhotoKey.
 // Other integrations: an image entity of the car (the renders of vag_connect, the picture of
 // uconnect; not the surround view cameras of kia_uvo), else the device tracker's entity_picture
 // (stellantis_vehicles, toyota). Volvo only gives it through an action (rnVolvoPicture).
@@ -274,7 +275,8 @@ export function rnPhotoEntity(hass, deviceId) {
   if (!hass?.entities || !deviceId) return null;
   var mine = Object.values(hass.entities).filter((e) => e.device_id === deviceId);
   var entries = mine.filter((e) => e.platform === 'renault_picture');
-  var entry = entries.find((e) => e.entity_id.indexOf('sensor.') === 0) || entries[0];
+  var entry = entries.find((e) => e.entity_id.indexOf('image.') === 0 && rnPhotoUrl(hass, e.entity_id)) ||
+    entries.find((e) => e.entity_id.indexOf('sensor.') === 0) || entries[0];
   if (entry) return entry.entity_id;
   var images = mine.filter((e) => e.entity_id.indexOf('image.') === 0 && RN_PICTURE_SKIP.indexOf(e.platform) < 0 && !e.disabled_by);
   var image = images.find((e) => /render|picture|image|vehicle|car/.test(`${e.translation_key || ''} ${e.entity_id}`)) || images[0];
@@ -319,7 +321,54 @@ export function rnPhotoUrl(hass, entityId) {
   var s = entityId && hass?.states ? hass.states[entityId] : null;
   if (!s || s.state === 'unavailable' || s.state === 'unknown') return null;
   var a = s.attributes || {};
-  return a.picture_large || a.entity_picture || null;
+  var url = a.picture_large || a.entity_picture || null;
+  // The state of an image entity is the time of its picture: in the URL (as Home Assistant's own cards do), a new
+  // picture is another URL, while a new token alone is not (rnPhotoKey).
+  if (url && entityId.indexOf('image.') === 0 && url.indexOf('/api/image_proxy/') === 0) url += `${url.indexOf('?') < 0 ? '?' : '&'}state=${encodeURIComponent(s.state)}`;
+  return url;
+}
+
+// A picture that failed to load (server not answering, network cut, expired token) stays blank in the browser: it is
+// asked again, after 2 s, then less and less often. Image entities are asked with their current token.
+export var RN_PICTURE_RETRY = [2, 5, 15, 30, 60, 300];
+export function rnReloadPicture(card, el) {
+  var attr = el.localName === 'image' ? 'href' : 'src';
+  var url = el.getAttribute(attr);
+  if (!url) return;
+  var m = /^\/api\/image_proxy\/(image\.[^?]+)/.exec(url);
+  var fresh = (m && rnPhotoUrl(card._hass, m[1])) || url;
+  // Removed first: the same URL set again does not always load again.
+  el.removeAttribute(attr);
+  el.setAttribute(attr, fresh);
+}
+export function rnWatchPictures(card, root) {
+  var isPicture = (el) => el?.localName === 'img' || el?.localName === 'image';
+  // These events do not bubble: caught on the way down.
+  root.addEventListener('error', (ev) => {
+    var el = ev.target;
+    if (!isPicture(el)) return;
+    var n = el._rnFails || 0;
+    el._rnFails = n + 1;
+    clearTimeout(el._rnRetry);
+    el._rnRetry = setTimeout(() => {
+      // Off the page: asked again when the card is back (rnRetryPictures).
+      if (el.isConnected) rnReloadPicture(card, el);
+    }, RN_PICTURE_RETRY[Math.min(n, RN_PICTURE_RETRY.length - 1)] * 1000);
+  }, true);
+  root.addEventListener('load', (ev) => {
+    if (!isPicture(ev.target)) return;
+    clearTimeout(ev.target._rnRetry);
+    ev.target._rnFails = 0;
+  }, true);
+}
+// The card is back on the page: its failed pictures are asked again at once.
+export function rnRetryPictures(card, root) {
+  for (const el of root?.querySelectorAll?.('img, image') || []) {
+    if (!el._rnFails) continue;
+    clearTimeout(el._rnRetry);
+    el._rnFails = 0;
+    rnReloadPicture(card, el);
+  }
 }
 
 export function rnMyRenaultPhoto(hass, r) {

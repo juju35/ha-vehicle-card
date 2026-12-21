@@ -5,7 +5,7 @@
 // alone (a light theme keeps the day picture after sunset).
 import { RN_ORANGE_LOGO, RN_ORANGE_URL, RN_RENAULT_LOGO } from "./card-picker.js";
 import { rnEsc, rnIntlLang, rnMoneyFormat, rnPlural, rnRelative, rnResolveLang, rnT } from "./i18n-helpers.js";
-import { RN_DOORS, RN_KM_PER_MILE, RN_MINUTES, RN_PLAN_ROLES, RN_ROLES, RN_TYRES, rnBar, rnBrandHtml, rnBrandKey, rnDeviceEntities, rnFindDataPlan, rnFindRole, rnFindVehicle, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnResolvedReady, rnStateless, rnTyrePos, rnVolvoPicture } from "./entity-discovery.js";
+import { RN_DOORS, RN_KM_PER_MILE, RN_MINUTES, RN_PLAN_ROLES, RN_ROLES, RN_TYRES, rnBar, rnBrandHtml, rnBrandKey, rnDeviceEntities, rnFindDataPlan, rnFindRole, rnFindVehicle, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnResolvedReady, rnRetryPictures, rnStateless, rnTyrePos, rnVolvoPicture, rnWatchPictures } from "./entity-discovery.js";
 import { RN_BUTTON_ICONS, rnEntityIcon, rnExtraTiles, rnPlateFromName, rnPlateOption, rnPlateSvg } from "./french-licence-plate.js";
 import { RN_ERR, RN_OK, RN_WARN, rnInk, rnLeaseDates, rnLeaseStatus, rnSeverityColor } from "./lease-tracking.js";
 import { rnInDialog } from "./renault-mini-card.js";
@@ -164,7 +164,13 @@ export var RN_SCENE_STYLE =
 // matched by `data-tile`, else by position.
 export function rnPatchAttrs(cur, next) {
   for (const { name } of [...cur.attributes]) if (!next.hasAttribute(name)) cur.removeAttribute(name);
-  for (const { name, value } of next.attributes) if (cur.getAttribute(name) !== value) cur.setAttribute(name, value);
+  for (const { name, value } of next.attributes) {
+    const old = cur.getAttribute(name);
+    if (old === value) continue;
+    // The same picture with a new access token: the loaded one is kept.
+    if ((name === 'src' || name === 'href') && old && rnPhotoKey(old) === rnPhotoKey(value)) continue;
+    cur.setAttribute(name, value);
+  }
   // A <select> the user changed no longer follows the selected attribute: its option is selected again.
   if (cur.localName === 'option' && cur.selected !== next.hasAttribute('selected')) cur.selected = next.hasAttribute('selected');
 }
@@ -267,6 +273,7 @@ export class RenaultCard extends HTMLElement {
     if (!this._uid) this._uid = rnUid();
     if (!this.shadowRoot) {
       this.attachShadow({ mode: 'open' });
+      rnWatchPictures(this, this.shadowRoot);
       this.shadowRoot.addEventListener('click', (ev) => this._onClick(ev));
       this.shadowRoot.addEventListener('change', (ev) => this._onChange(ev));
       this.shadowRoot.addEventListener('keydown', (ev) => {
@@ -305,6 +312,7 @@ export class RenaultCard extends HTMLElement {
     // Keep "updated 5 min ago" and the days left current. The signature includes the clock-dependent
     // texts (_timeSig), so the tick only re-renders when one of them actually changes.
     this._timer = setInterval(() => this._update(), 60000);
+    rnRetryPictures(this, this.shadowRoot);
     // A click elsewhere folds the lease back to its default (as in ha-carburants-france). A click,
     // not a pointerdown: folding on press would shift the layout under the pointer before the click.
     this._outside = this._outside || rnWatchOutside(
