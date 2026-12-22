@@ -121,7 +121,7 @@ function bkAlarm(card, ent) {
   if (!card._avail(ent.alarm)) return '';
   var on = /^(on|armed_\w+|arming|pending|triggered)$/.test(card._val(ent.alarm));
   var at = new Date(card._st(ent.alarm).last_changed || '');
-  var since = Number.isNaN(at.getTime()) ? '' : card._t('bike_since', { t: at.toLocaleString(card._intl(), at.toDateString() === new Date().toDateString() ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) });
+  var since = Number.isNaN(at.getTime()) ? '' : card._t('bike_since', { t: at.toLocaleString(card._intl(), at.toDateString() === new Date().toDateString() ? { hour: 'numeric', minute: '2-digit' } : { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) });
   return bkRow(ent.alarm, on ? 'mdi:shield-check' : 'mdi:shield-off-outline', on ? 'ok' : '', card._t(on ? 'bike_alarm_on' : 'bike_alarm_off'), since);
 }
 
@@ -228,6 +228,8 @@ export function rnBikeSig(card) {
 
 export var RN_BIKE_STYLE =
   '.bk-big { width: min(100%, 330px); max-height: 180px; display: block; }' +
+  // The mini card's title reaches over them.
+  'ha-card.mini .bk-moon { display: none; }' +
   '.bk-row > ha-icon { color: var(--rn-accent); } .bk-row > ha-icon.ok { color: var(--success-color, #43a047); }' +
   ' .bk-row > ha-icon.warn { color: var(--warning-color, #ffa600); } .bk-row > ha-icon.err { color: var(--error-color, #db4437); }' +
   '.bk-row:not([data-more]) { cursor: default; }' +

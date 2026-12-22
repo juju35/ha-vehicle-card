@@ -578,7 +578,7 @@ const bikeHass = (o = {}) => {
   put("binary_sensor.city_bike_theft", "theft_flag", o.theft ? "on" : "off");
   put("switch.city_bike_lock", "lock", "on", { friendly_name: "City bike Lock" });
   put("switch.city_bike_light", "light", "off", { friendly_name: "City bike Light", icon: "mdi:lightbulb-outline" });
-  put("device_tracker.city_bike", undefined, o.speed ? "not_home" : "home", { friendly_name: "City bike" });
+  put("device_tracker.city_bike", undefined, o.speed ? "Town centre" : "Home", { friendly_name: "City bike" });
   put("switch.garage_alarm", undefined, "on", {}, "garage");
   const midnight = new Date(NOW).setHours(0, 0, 0, 0);
   const rides = [12.4, 13.1, 0, 18.2, 6.5, 14.7, 12.7].map((change, i) => ({ start: new Date(midnight).setDate(new Date(midnight).getDate() - 6 + i), change }));

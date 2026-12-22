@@ -158,10 +158,12 @@ const bkTree = (k, x, scale, night) =>
 const bkSky = (k, night) => {
   if (night) {
     for (const [x, y, r] of [[196, 9, 0.6], [208, 22, 0.5], [222, 6, 0.8], [233, 17, 0.5], [251, 7, 0.6], [283, 5, 0.7], [312, 10, 0.5], [336, 5, 0.6], [372, 9, 0.7]]) k.circle(x, y, r, "#fff", { cls: r > 0.6 ? "vc-star tw" : "vc-star" });
-    k.circle(208, 13, 14, k.glow("#e6ebff", 0.5));
-    return k.path("M209 8A6 6 0 1 0 214 17A5 5 0 0 1 209 8Z", "#f3f5ff");
+    return k.group({ cls: "bk-moon" }, () => {
+      k.circle(208, 13, 14, k.glow("#e6ebff", 0.5));
+      k.path("M209 8A6 6 0 1 0 214 17A5 5 0 0 1 209 8Z", "#f3f5ff");
+    });
   }
-  k.group({ t: "translate(208 14)" }, () => k.path("M-14,4 C-17,4 -18,0 -14.5,-1 C-14,-5 -8,-6 -6,-3 C-4,-8 4,-8 5,-2 C9,-3 12,0 10,4 Z", "#fff", { cls: "vc-cloud" }));
+  k.group({ t: "translate(208 14)", cls: "bk-moon" }, () => k.path("M-14,4 C-17,4 -18,0 -14.5,-1 C-14,-5 -8,-6 -6,-3 C-4,-8 4,-8 5,-2 C9,-3 12,0 10,4 Z", "#fff", { cls: "vc-cloud" }));
 };
 
 // The street of the header, on the vehicle scene's 200 × 80 frame, its foot on the road strip.

@@ -754,6 +754,8 @@ export class RenaultCard extends HTMLElement {
       else if (left) parts.push(text.split(' · ').slice(1).join(' · ') || text);
     } else {
       if (doors && pill !== 'doors_open') parts.push(this._t('doors_open'));
+      // On the way, an open lock is not said, nor turned into "Locked".
+      else if (!doors && lockId && driving && (bike || lock.unlocked)) { /* nothing */ }
       else if (!doors && lockId && pill !== 'locked' && pill !== 'unlocked') parts.push(this._t(unlocked ? 'unlocked' : 'locked'));
       else if (!doors && !lockId && plug && pill !== plug) parts.push(this._t(plug));
       var total = this._totalRange(ent);
@@ -910,7 +912,7 @@ export class RenaultCard extends HTMLElement {
       chips.push(`<span class="chip warn" data-more="${rnEsc(lowTyres[0])}" role="button" tabindex="0"><ha-icon icon="mdi:car-tire-alert"></ha-icon>${this._t('low_tyre_pressure')}</span>`);
     }
     var lock = this._lockState(ent);
-    if (lock) {
+    if (lock && !(this._r?.bike && lock.unlocked && this._driving(ent))) {
       var lockId = lock.id, unlocked = lock.unlocked;
       chips.push(`<span class="chip${unlocked ? ' warn' : ''}" data-more="${rnEsc(lockId)}" role="button" tabindex="0"><ha-icon icon="${unlocked ? 'mdi:lock-open-variant-outline' : 'mdi:lock-outline'}"></ha-icon>${this._t(unlocked ? 'unlocked' : 'locked')}</span>`);
     }

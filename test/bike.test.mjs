@@ -90,6 +90,7 @@ test("states: riding, unlocked, low, theft", async () => {
   assert.deepEqual(pill(riding), ["active", "Riding"]);
   assert.match(body(riding), /Tour · 21 km\/h/);
   assert.match(body(riding), /vc-wind/);
+  assert.doesNotMatch(body(riding), /ocked/, "an open lock on the way is neither locked nor an alert");
   assert.deepEqual(pill(await make(build("stromer", STROMER({ lock: "off" })))), ["warn", "Unlocked"]);
   assert.deepEqual(pill(await make(build("stromer", STROMER({ battery: "12" })))), ["warn", "Low range"]);
   const theft = await make(build("stromer", STROMER({ theft: "on", speed: "20" })));
