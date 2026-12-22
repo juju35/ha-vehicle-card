@@ -16,13 +16,16 @@ export function rnEnsureForm(editor) {
   editor.appendChild(editor._form);
 }
 
-export var RN_EDITOR_DEFAULTS = { illustration: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_logo: true, show_image: true, show_plate: true, show_chips: true, show_location: true, show_actions: true, show_data_plan: true, low_range: 100, driving_timeout: 5, expand_lease: false, show_lease_margin: true, plate_country: 'F' };
+export var RN_EDITOR_DEFAULTS = { profile: 'auto', range_modes: 'folded', rides: 'folded', illustration: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_logo: true, show_image: true, show_plate: true, show_chips: true, show_location: true, show_actions: true, show_data_plan: true, low_range: 100, driving_timeout: 5, expand_lease: false, show_lease_margin: true, plate_country: 'F' };
 
 // The devices the editor offers: any device with a device_tracker, and the ones the card finds by itself — a sensor of a
 // supported integration, which may give no location (vag_connect reading only the EU Data Act portal). Not Tesla's:
 // they also have energy sites and wall connectors, with sensors, and their cars have a device_tracker.
 export var RN_TESLA = ['tesla_fleet', 'teslemetry', 'tessie'];
 export var RN_VEHICLE_FILTER = [{ domain: 'device_tracker' }].concat(RN_PLATFORMS.filter((p) => RN_TESLA.indexOf(p) < 0).map((integration) => ({ integration, domain: 'sensor' })));
+
+// The bike's sections are named in the editor as on the card.
+export var RN_BIKE_LABELS = { range_modes: 'bike_modes', rides: 'bike_rides' };
 
 export class RenaultCardEditor extends HTMLElement {
   setConfig(config) {
@@ -144,6 +147,13 @@ export class RenaultCardEditor extends HTMLElement {
           },
         ],
       },
+      {
+        type: 'expandable', name: '', title: t('profile_bike'), icon: 'mdi:bicycle-electric',
+        schema: [
+          { name: 'profile', selector: { select: { mode: 'dropdown', options: ['auto', 'car', 'bike'].map((v) => ({ value: v, label: t(`profile_${v}`) })) } } },
+          { type: 'grid', name: '', schema: ['range_modes', 'rides'].map((name) => ({ name, selector: { select: { mode: 'dropdown', options: ['folded', 'open', 'none'].map((v) => ({ value: v, label: t(`fold_${v}`) })) } } })) },
+        ],
+      },
       RN_LANGUAGE_FIELD,
       {
         type: 'expandable', name: 'entities', title: t('ed_entities'), flatten: false,
@@ -167,7 +177,7 @@ export class RenaultCardEditor extends HTMLElement {
     var lang = this._lang();
     this._form.hass = this._hass;
     this._form.schema = this._schema();
-    this._form.computeLabel = (s) => (RN_OVERRIDABLE.indexOf(s.name) >= 0 ? rnT(lang, `en_${s.name}`) : rnT(lang, `ed_${s.name}`));
+    this._form.computeLabel = (s) => (RN_BIKE_LABELS[s.name] ? rnT(lang, RN_BIKE_LABELS[s.name]) : RN_OVERRIDABLE.indexOf(s.name) >= 0 ? rnT(lang, `en_${s.name}`) : rnT(lang, `ed_${s.name}`));
     this._form.computeHelper = (s) => {
       var key = `ed_${s.name}_helper`;
       var txt = rnT(lang, key);

@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.15.0 - 2026-12-22
+
+### Features
+- **E-bikes**: a bike of Specialized Turbo, Cowboy, Stromer, Bosch eBike or MySmartBike is found and shown as a bike by the vehicle, mini and map cards; any other device with `profile: bike`. The illustrated header draws it in its street: locked at its stand, riding, almost empty, or leaning with a red light on a theft alert or a crash.
+- For a bike, the card adds a large drawing when there is no picture, the next service, the alarm (`entities.alarm`), and the buttons of its lock and its light.
+- **Range by mode** (`range_modes`), folded: each assist mode's range, and whether your `destinations` are within reach.
+- **Rides** (`rides`), folded: the distance of each of the last seven days and the last ride.
+- `profile`, `range_modes` and `rides` are in the visual editor, translated into the 22 languages. A bike's low range warning comes under 15 km by default. The map card with no vehicle picked also shows the bikes that have a location.
+
 ## 3.14.3 - 2026-12-21
 
 ### Fixes

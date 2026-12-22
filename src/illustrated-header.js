@@ -8,6 +8,8 @@ import { rnEsc, rnIntlLang, rnMoneyFormat, rnPlural, rnRelative, rnResolveLang, 
 import { RN_DOORS, RN_KM_PER_MILE, RN_MINUTES, RN_PLAN_ROLES, RN_ROLES, RN_TYRES, rnBar, rnBrandHtml, rnBrandKey, rnDeviceEntities, rnFindDataPlan, rnFindRole, rnFindVehicle, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnResolvedReady, rnRetryPictures, rnStateless, rnTyrePos, rnVolvoPicture, rnWatchPictures } from "./entity-discovery.js";
 import { RN_BUTTON_ICONS, rnEntityIcon, rnExtraTiles, rnPlateFromName, rnPlateOption, rnPlateSvg } from "./french-licence-plate.js";
 import { RN_ERR, RN_OK, RN_WARN, rnInk, rnLeaseDates, rnLeaseStatus, rnSeverityColor } from "./lease-tracking.js";
+import { RN_BIKE_ROLES, RN_BIKE_STYLE, rnBikeBody, rnBikeDrawn, rnBikeLists, rnBikeLook, rnBikeLow, rnBikeSig, rnBikeText, rnIsBike } from "./bike.js";
+import { rnBikeScene } from "./bike-scene.js";
 import { rnInDialog } from "./renault-mini-card.js";
 import { RnI18n } from "./i18n/tables.js";
 
@@ -265,6 +267,8 @@ export class RenaultCard extends HTMLElement {
 
   setConfig(config) {
     if (!config) throw new Error('Invalid configuration');
+    // low_range as set by the user: a bike has another default than a car.
+    this._ownLowRange = config.low_range;
     this._config = Object.assign({
       show_title: true, show_subtitle: true,
       show_logo: true, show_image: true, show_plate: true, show_chips: true, show_location: true, show_actions: true, show_data_plan: true, low_range: 100,
@@ -278,7 +282,10 @@ export class RenaultCard extends HTMLElement {
       this.shadowRoot.addEventListener('change', (ev) => this._onChange(ev));
       this.shadowRoot.addEventListener('keydown', (ev) => {
         if ((ev.key !== 'Enter' && ev.key !== ' ') || !ev.target.dataset) return;
-        if (ev.target.dataset.leaseToggle !== undefined) {
+        if (ev.target.dataset.fold) {
+          ev.preventDefault();
+          this._toggleFold(ev.target.dataset.fold);
+        } else if (ev.target.dataset.leaseToggle !== undefined) {
           ev.preventDefault();
           this._leaseOpen = !this._leaseIsOpen();
           this._update();
@@ -411,14 +418,17 @@ export class RenaultCard extends HTMLElement {
     var list = rnDeviceEntities(hass, deviceId);
     var over = c.entities || {};
     var ent = {};
-    Object.keys(RN_ROLES).forEach((role) => {
-      ent[role] = over[role] || rnFindRole(hass, list, RN_ROLES[role]);
+    var bike = !!deviceId && rnIsBike(hass, deviceId, c);
+    var roles = bike ? RN_BIKE_ROLES : RN_ROLES;
+    Object.keys(roles).forEach((role) => {
+      ent[role] = over[role] || rnFindRole(hass, list, roles[role]);
     });
     var byKey = (keys, dc) => list.filter((e) => keys.indexOf(e.translation_key) >= 0 || (dc && hass.states[e.entity_id].attributes.device_class === dc && e.entity_id.indexOf(dc === 'pressure' ? 'sensor.' : 'binary_sensor.') === 0)).map((e) => e.entity_id);
     ent.tyres = byKey(RN_TYRES, 'pressure').map((id) => ({ id: id, pos: rnTyrePos(hass.entities?.[id], id) }))
       .sort((a, b) => (a.pos < 0 ? 9 : a.pos) - (b.pos < 0 ? 9 : b.pos)).map((t) => t.id);
     ent.doors = byKey(RN_DOORS, 'door');
     ent.buttons = list.filter((e) => e.entity_id.indexOf('button.') === 0).map((e) => e.entity_id);
+    if (bike) Object.assign(ent, rnBikeLists(list));
     // buttons: extra entities of any brand or device (a switch, a script, a lock…), after the car's own.
     (Array.isArray(c.buttons) ? c.buttons : []).forEach((b) => {
       var id = typeof b === 'string' ? b : b?.entity;
@@ -428,7 +438,7 @@ export class RenaultCard extends HTMLElement {
     ent.extra = rnExtraTiles(c).map((x) => x.entity).filter((id) => hass.states[id]);
 
     var plan = null;
-    if (c.show_data_plan) {
+    if (c.show_data_plan && !bike) {
       var planId = c.data_plan_device_id || rnFindDataPlan(hass, device);
       if (planId) {
         regIds = regIds.concat(rnRegistryEntities(hass, planId).map((e) => e.entity_id));
@@ -445,7 +455,7 @@ export class RenaultCard extends HTMLElement {
         }
       }
     }
-    return { deviceId: deviceId, device: device, brand: rnBrandKey(hass, deviceId, device), ent: ent, plan: plan, photo: rnPhotoEntity(hass, deviceId), stateless: rnStateless(hass, regIds) };
+    return { deviceId: deviceId, device: device, bike: bike, brand: rnBrandKey(hass, deviceId, device), ent: ent, plan: plan, photo: rnPhotoEntity(hass, deviceId), stateless: rnStateless(hass, regIds) };
   }
 
   _st(id) { return id && this._hass.states[id]; }
@@ -567,7 +577,7 @@ export class RenaultCard extends HTMLElement {
     var ids = [];
     Object.keys(r.ent).forEach((k) => { ids = ids.concat(r.ent[k]); });
     if (r.plan) Object.keys(RN_PLAN_ROLES).forEach((k) => { ids.push(r.plan[k]); });
-    var head = [this._lang(), r.deviceId, this._illustrated() && rnIsNight(hass, this._config), this._armed, this._result, this._leaseOpen, this._leaseHist?.key, this._leaseHist?.at, rnPhotoKey(rnPhotoUrl(hass, r.photo)), String(this._timeSig(r))];
+    var head = [this._lang(), r.deviceId, this._illustrated() && rnIsNight(hass, this._config), this._armed, this._result, this._leaseOpen, this._leaseHist?.key, this._leaseHist?.at, r.bike ? rnBikeSig(this) : '', rnPhotoKey(rnPhotoUrl(hass, r.photo)), String(this._timeSig(r))];
     // Home Assistant replaces a state object when it changes: the same objects and the same inputs need no signature
     // (a push for another entity of the instance costs no serialisation).
     var objs = ids.map((id) => (id ? hass.states[id] : undefined));
@@ -684,7 +694,7 @@ export class RenaultCard extends HTMLElement {
     var subtitle = c.show_subtitle !== false && model && !(same && c.show_title !== false) ? `<div class="model" title="${rnEsc(model)}">${rnEsc(model)}</div>` : '';
     return '<div class="header">' +
       ((c.show_logo && rnBrandHtml(this._r?.brand, () => { this._sig = null; this._update(); })) ||
-        (imgSrc && !c.show_logo ? '' : '<div class="badge"><ha-icon icon="mdi:car"></ha-icon></div>')) +
+        (imgSrc && !c.show_logo ? '' : `<div class="badge"><ha-icon icon="${this._r?.bike ? 'mdi:bicycle-electric' : 'mdi:car'}"></ha-icon></div>`)) +
       `<div class="titles">${title}${subtitle}</div>` +  // kept empty: it pushes the plate to the right
       (plate ? rnPlateSvg(plate, c.plate_department, c.plate_country) : '') + this._headerAction() +
       '</div>';
@@ -702,14 +712,25 @@ export class RenaultCard extends HTMLElement {
 
   _illustrated() { return this._config?.illustration !== false; }
 
+  // The lock: Renault's binary sensor (on = unlocked), the lock entity of the other integrations, else a bike's flag
+  // (on = locked). Null without any.
+  _lockState(ent) {
+    if (this._avail(ent.lock_status)) return { id: ent.lock_status, unlocked: this._val(ent.lock_status) === 'on' };
+    if (this._avail(ent.lock) && /^(locked|unlocked)$/.test(this._val(ent.lock))) return { id: ent.lock, unlocked: this._val(ent.lock) === 'unlocked' };
+    if (this._avail(ent.lock_flag)) return { id: ent.lock_flag, unlocked: this._val(ent.lock_flag) === 'off' };
+    return null;
+  }
+
   // The car's status for the illustrated header: the icon's colour (level) and the subtitle (text).
   // Offline is an error; unlocked, a door open, a low range or a low tyre need a look; charging is
   // green, the air conditioning on the accent colour; else the car rests (grey).
   _status(ent) {
     var parts = [], level = 'idle', pill = null;
     var lowTyres = this._lowTyres(ent.tyres.filter((id) => this._avail(id)));
-    var lockId = this._avail(ent.lock_status) ? ent.lock_status : this._avail(ent.lock) && /^(locked|unlocked)$/.test(this._val(ent.lock)) ? ent.lock : null;
-    var unlocked = lockId && (lockId === ent.lock_status ? this._val(lockId) === 'on' : this._val(lockId) === 'unlocked');
+    var bike = !!this._r?.bike;
+    var lock = this._lockState(ent);
+    var lockId = lock?.id;
+    var unlocked = lock?.unlocked;
     var doors = ent.doors.some((id) => this._val(id) === 'on');
     var charging = this._val(ent.charging) === 'on';
     var offline = this._val(ent.cellular) === 'off' && this._val(ent.wifi) !== 'on';
@@ -717,12 +738,13 @@ export class RenaultCard extends HTMLElement {
     var hvac = this._val(ent.hvac_status) === 'on';
     var plug = this._avail(ent.plugged_in) ? (this._val(ent.plugged_in) === 'on' ? 'plugged' : 'unplugged') : null;
     var driving = !charging && this._driving(ent);
+    var danger = this._val(ent.theft) === 'on' ? 'bike_theft' : this._val(ent.crash) === 'on' ? 'bike_crash' : null;
     // Unlocked while driving is no alert (many cars lock only once parked).
     if (driving) unlocked = false;
     // The status pill: what sets the icon's colour first (offline, an open door, then driving, what needs a look,
     // charging, the air conditioning), else the lock or the plug, else parked.
-    pill = offline ? 'offline' : doors ? 'doors_open' : driving ? 'driving' : unlocked ? 'unlocked' : lowRange ? 'low_range' : lowTyres.length ? 'low_tyre_pressure'
-      : charging ? 'charging' : hvac ? 'hvac_on' : lockId ? 'locked' : plug || 'parked';
+    pill = danger || (offline ? 'offline' : doors ? 'doors_open' : driving ? (bike ? 'bike_riding' : 'driving') : unlocked ? 'unlocked' : lowRange ? 'low_range' : lowTyres.length ? 'low_tyre_pressure'
+      : charging ? 'charging' : hvac ? 'hvac_on' : lockId ? 'locked' : plug || 'parked');
     // The subtitle: the rest, without the pill's word.
     if (charging) {
       var left = this._chargeMinutes(ent.charging_remaining_time);
@@ -741,7 +763,11 @@ export class RenaultCard extends HTMLElement {
         if (!this._bodyShows(ent).range) parts.push(`${this._fmtNum(total)} ${unit}`);
       }
     }
-    if (offline) level = 'err';
+    if (bike && !charging) {
+      var text2 = rnBikeText(this, ent, driving);
+      if (text2) parts.unshift(text2);
+    }
+    if (offline || danger) level = 'err';
     else if (unlocked || doors || lowRange || lowTyres.length) level = 'warn';
     else if (charging) level = 'ok';
     else if (driving || hvac) level = 'active';
@@ -756,7 +782,7 @@ export class RenaultCard extends HTMLElement {
     // Driving and parked open the car's position (its map), else what tells it.
     var where = this._avail(ent.location) ? ent.location : null;
     var drivingId = [ent.moving, ent.speed].find((id) => this._avail(id)) || where || ent.mileage;
-    var pillEntity = { locked: lockId, unlocked: lockId, offline: ent.cellular, low_tyre_pressure: lowTyres[0], charging: ent.charging,
+    var pillEntity = { bike_theft: ent.theft, bike_crash: ent.crash, bike_riding: drivingId, locked: lockId, unlocked: lockId, offline: ent.cellular, low_tyre_pressure: lowTyres[0], charging: ent.charging,
       plugged: ent.plugged_in, unplugged: ent.plugged_in, doors_open: ent.doors.find((id) => this._val(id) === 'on'), hvac_on: ent.hvac_status,
       low_range: this._num(ent.fuel_autonomy) != null ? ent.fuel_autonomy : ent.battery_autonomy, driving: drivingId, parked: where }[pill] || null;
     return { level: level, pill: pill ? this._t(pill) : '', entity: pillEntity, text: parts.join(' · '), charger: charger };
@@ -775,8 +801,8 @@ export class RenaultCard extends HTMLElement {
     var subtitle = c.show_subtitle !== false && sub ? `<div class="model" title="${rnEsc(sub === model || !model ? sub : `${sub} · ${model}`)}">${rnEsc(sub)}</div>` : '';
     var brand = c.show_logo ? rnBrandHtml(this._r?.brand, () => { this._sig = null; this._update(); }) : null;
     return `<div class="banner${rnIsNight(this._hass, c) ? ' night' : ''}">` +
-      '<div class="g-road"></div>' + rnSceneSvg({ uid: this._uid, img: img, charger: st.charger }) +
-      `<div class="htext"><div class="vc-icon st-${st.level}" title="${rnEsc(model || name)}"><ha-icon icon="mdi:car"></ha-icon>` +
+      '<div class="g-road"></div>' + (this._r?.bike ? rnBikeScene({ uid: this._uid, night: rnIsNight(this._hass, c), ...rnBikeLook(this, this._r.ent) }) : rnSceneSvg({ uid: this._uid, img: img, charger: st.charger })) +
+      `<div class="htext"><div class="vc-icon st-${st.level}" title="${rnEsc(model || name)}"><ha-icon icon="${this._r?.bike ? 'mdi:bicycle-electric' : 'mdi:car'}"></ha-icon>` +
       (brand ? `<span class="bbadge">${brand}</span>` : '') + `</div><div class="titles">${title}${subtitle}</div></div>` +
       this._headerAction() + '</div>';
   }
@@ -809,6 +835,7 @@ export class RenaultCard extends HTMLElement {
   // Under low_range: the whole range, not the battery range alone (a plug-in hybrid with an empty
   // battery still has its fuel). low_range is in km: converted when the range sensor reads miles.
   _lowRange(ent) {
+    if (this._r?.bike) return rnBikeLow(this, ent);
     var low = Number(this._config.low_range) || 0, total = this._totalRange(ent);
     if (!low || total == null) return false;
     var id = this._num(ent.fuel_autonomy) != null ? ent.fuel_autonomy : ent.battery_autonomy;
@@ -876,16 +903,15 @@ export class RenaultCard extends HTMLElement {
   _bodyChips(ent) {
     var chips = [];
     if (this._lowRange(ent)) {
-      chips.push(`<span class="chip warn"><ha-icon icon="mdi:gas-station-off-outline"></ha-icon>${this._t('low_range')}</span>`);
+      chips.push(`<span class="chip warn"><ha-icon icon="${this._r?.bike ? 'mdi:battery-alert' : 'mdi:gas-station-off-outline'}"></ha-icon>${this._t('low_range')}</span>`);
     }
     var lowTyres = this._lowTyres(ent.tyres.filter((id) => this._avail(id)));
     if (lowTyres.length) {
       chips.push(`<span class="chip warn" data-more="${rnEsc(lowTyres[0])}" role="button" tabindex="0"><ha-icon icon="mdi:car-tire-alert"></ha-icon>${this._t('low_tyre_pressure')}</span>`);
     }
-    // The lock: Renault's binary sensor (on = unlocked), else the lock entity of the other integrations
-    var lockId = this._avail(ent.lock_status) ? ent.lock_status : this._avail(ent.lock) && /^(locked|unlocked)$/.test(this._val(ent.lock)) ? ent.lock : null;
-    if (lockId) {
-      var unlocked = lockId === ent.lock_status ? this._val(lockId) === 'on' : this._val(lockId) === 'unlocked';
+    var lock = this._lockState(ent);
+    if (lock) {
+      var lockId = lock.id, unlocked = lock.unlocked;
       chips.push(`<span class="chip${unlocked ? ' warn' : ''}" data-more="${rnEsc(lockId)}" role="button" tabindex="0"><ha-icon icon="${unlocked ? 'mdi:lock-open-variant-outline' : 'mdi:lock-outline'}"></ha-icon>${this._t(unlocked ? 'unlocked' : 'locked')}</span>`);
     }
     if (ent.doors.some((id) => this._val(id) === 'on')) {
@@ -939,7 +965,8 @@ export class RenaultCard extends HTMLElement {
     var header = this._header(name, model, bodyPlate ? null : plate, imgSrc, imgSrc);
     var imgH = Number(c.image_height) || 0;
     var image = imgSrc ? `<div class="image${bodyPlate ? ' with-plate' : ''}">${bodyPlate}<img src="${rnEsc(imgSrc)}" alt="${rnEsc(name)}"${imgH > 0 ? ` style="max-height:${imgH}px"` : ''}></div>`
-      : bodyPlate ? `<div class="plate-row">${bodyPlate}</div>` : '';
+      : bodyPlate ? `<div class="plate-row">${bodyPlate}</div>`
+      : r.bike && c.show_image ? rnBikeDrawn(this, ent, rnIsNight(this._hass, c), name) : '';
 
     // Status chips
     var chips = this._bodyChips(ent);
@@ -1050,7 +1077,7 @@ export class RenaultCard extends HTMLElement {
     this._setHtml(this._styles() + '<ha-card>' + header + image +
       this._chipsHtml(chips, ent) +
       (tiles.length ? `<div class="tiles">${tiles.join('')}</div>` : '') +
-      this._leaseHtml(ent) + locationHtml + planHtml + this._servicesHtml(ent) + actionsHtml + '</ha-card>');
+      (r.bike ? rnBikeBody(this, ent, deviceName) : '') + this._leaseHtml(ent) + locationHtml + planHtml + this._servicesHtml(ent) + actionsHtml + '</ha-card>');
   }
 
   // The car's connected services subscription (VW group integrations): its end date and days left,
@@ -1079,10 +1106,11 @@ export class RenaultCard extends HTMLElement {
       if (!ds) return null;
       if (ds.press) return `p:${ds.press}`;
       if (ds.more) return `m:${ds.more}`;
+      if (ds.fold) return `f:${ds.fold}`;
       if (ds.leaseToggle !== undefined && String(el.className).indexOf('lease-head') >= 0) return 'l';
       return null;
     };
-    var focusables = () => Array.prototype.slice.call(root.querySelectorAll('[data-press], [data-more], .lease-head'));
+    var focusables = () => Array.prototype.slice.call(root.querySelectorAll('[data-press], [data-more], [data-fold], .lease-head'));
     var key = keyOf(root.activeElement);
     // The same entity can have several elements (tile and row): keep the rank among them.
     var rank = key ? focusables().filter((el) => keyOf(el) === key).indexOf(root.activeElement) : -1;
@@ -1314,7 +1342,7 @@ export class RenaultCard extends HTMLElement {
       '.image.with-plate .plate { align-self: flex-end; max-width: 60%; margin-bottom: -18px; position: relative; z-index: 1; }' +
       '.plate-row { display: flex; justify-content: flex-end; }' +
       '.plate-row .plate, .image.with-plate .plate { height: 30px; }' +
-      RN_PILL_STYLE + (this._illustrated() ? RN_SCENE_STYLE : '') +
+      RN_PILL_STYLE + (this._illustrated() ? RN_SCENE_STYLE : '') + (this._r?.bike ? RN_BIKE_STYLE : '') +
       '.image img { max-width: 100%; max-height: 150px; object-fit: contain; }' +
       '.chips { display: flex; flex-wrap: wrap; gap: 6px; }' +
       '.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; padding: 1px 8px 1px 5px; border-radius: 12px;' +
@@ -1478,6 +1506,11 @@ export class RenaultCard extends HTMLElement {
       this._update();
       return;
     }
+    var fold = path.find((n) => n.dataset?.fold);
+    if (fold) {
+      this._toggleFold(fold.dataset.fold);
+      return;
+    }
     var press = path.find((n) => n.dataset?.press);
     if (press) {
       var id = press.dataset.press;
@@ -1499,6 +1532,12 @@ export class RenaultCard extends HTMLElement {
     // The click that ends a hold has already run the hold_action.
     if (this._held) { this._held = false; return; }
     if (more) this._runAction(more, 'tap');
+  }
+
+  _toggleFold(key) {
+    var open = this._bikeFolds?.[key] ?? this._config[key] === 'open';
+    this._bikeFolds = Object.assign({}, this._bikeFolds, { [key]: !open });
+    this._update();
   }
 
   _onChange(ev) {
