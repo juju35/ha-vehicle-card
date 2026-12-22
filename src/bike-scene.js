@@ -1,6 +1,7 @@
 // ── E-bike drawings ──────────────────────────────────────────────────────────
 // The bike of the header and of the card's body, and the street it is parked in. Day or night, and four states:
 // lock (at a stand, padlock closed), ride, alarm (leaning, with sound waves) and low (its battery almost empty).
+import { rnCloud } from "./illustrated-header.js";
 import { Ink } from "./ink.js";
 
 const BK_FRAME = ["#36b795", "#1c7f68", "#125a4b"];
@@ -163,7 +164,7 @@ const bkSky = (k, night) => {
       k.path("M209 8A6 6 0 1 0 214 17A5 5 0 0 1 209 8Z", "#f3f5ff");
     });
   }
-  k.group({ t: "translate(208 14)", cls: "bk-moon" }, () => k.path("M-14,4 C-17,4 -18,0 -14.5,-1 C-14,-5 -8,-6 -6,-3 C-4,-8 4,-8 5,-2 C9,-3 12,0 10,4 Z", "#fff", { cls: "vc-cloud" }));
+  k.group({ cls: "bk-moon" }, () => k.body.push(rnCloud(210, 15, 0.5)));
 };
 
 // The street of the header, on the vehicle scene's 200 × 80 frame, its foot on the road strip.
