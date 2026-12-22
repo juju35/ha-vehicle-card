@@ -4,6 +4,7 @@
 import { RENAULT_CARD_VERSION, RN_LEAFLET_CSS, RN_RENAULT_LOGO, pickerDefine } from "./card-picker.js";
 import { rnEsc, rnIntlLang, rnRelative, rnResolveLang, rnT } from "./i18n-helpers.js";
 import { RN_LANGUAGE_FIELD, RN_ROLES, rnBrandHtml, rnBrandKey, rnDeviceEntities, rnFindRole, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnRetryPictures, rnStateless, rnStillStateless, rnVehicles, rnWatchPictures } from "./entity-discovery.js";
+import { RN_BIKE_ROLES, rnIsBike } from "./bike.js";
 import { rnInk } from "./lease-tracking.js";
 import { RN_NO_VALUE, RN_PILL_STYLE, RN_SCENE_STYLE, RenaultCard, rnIsNight, rnMorph, rnSceneSvg, rnUid } from "./illustrated-header.js";
 import { rnEnsureForm } from "./renault-card-editor.js";
@@ -158,7 +159,8 @@ export function rnSupportsWebGL2() {
 export function rnVehicleEntities(hass, deviceId) {
   var list = rnDeviceEntities(hass, deviceId);
   var ent = {};
-  Object.keys(RN_ROLES).forEach((role) => { ent[role] = rnFindRole(hass, list, RN_ROLES[role]); });
+  var roles = rnIsBike(hass, deviceId) ? RN_BIKE_ROLES : RN_ROLES;
+  Object.keys(roles).forEach((role) => { ent[role] = rnFindRole(hass, list, roles[role]); });
   return ent;
 }
 
@@ -354,7 +356,9 @@ export class RenaultMapCard extends HTMLElement {
   // The brand logo when every vehicle on the map is of the same brand, else the car icon.
   _brandIcon() {
     var hass = this._hass;
-    var keys = this._discovered().ids.map((id) => rnBrandKey(hass, id, hass.devices?.[id]));
+    var ids = this._discovered().ids;
+    if (ids.length && ids.every((id) => rnIsBike(hass, id))) return '<ha-icon class="car" icon="mdi:bicycle-electric"></ha-icon>';
+    var keys = ids.map((id) => rnBrandKey(hass, id, hass.devices?.[id]));
     var one = keys.length && keys.every((k) => k === keys[0]) ? keys[0] : null;
     return rnBrandHtml(one, () => { this._update(); }) ||
       `<ha-icon class="car" icon="${keys.length > 1 ? 'mdi:car-multiple' : 'mdi:car'}"></ha-icon>`;
@@ -735,7 +739,7 @@ export class RenaultMapCard extends HTMLElement {
       var rangeTxt = this._fmt(range);
       var pic = this._config.show_picture && v.image
         ? `<img class="car" src="${rnEsc(v.image)}" alt="">`
-        : '<span class="car-icon"><ha-icon icon="mdi:car"></ha-icon></span>';
+        : `<span class="car-icon"><ha-icon icon="${rnIsBike(this._hass, v.deviceId) ? 'mdi:bicycle-electric' : 'mdi:car'}"></ha-icon></span>`;
       var text = this._config.show_name
         ? `<span class="ptext"><span class="pname">${rnEsc(v.name)}</span>${rangeTxt ? `<span class="prange">${rnEsc(rangeTxt)}</span>` : ''}</span>`
         : (rangeTxt ? `<span class="prange">${rnEsc(rangeTxt)}</span>` : '');

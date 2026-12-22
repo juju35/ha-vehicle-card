@@ -1,4 +1,4 @@
-// Renders the cards with mock data and saves the README screenshots and lease.gif / lease-dark.gif.
+// Renders the cards with mock data and saves the README screenshots and GIFs (lease, bike-wind, bike-alert).
 // Usage: npm run build && npm run screenshots  (CHROMIUM_PATH=/path/to/chrome to use another browser;
 // ffmpeg and ffprobe must be on the PATH: GIF, map shots' palette and the pixel comparison below).
 // A file is only rewritten when its decoded pixels change: a rerun that renders the same image (another
@@ -191,7 +191,7 @@ export async function render(shots, { icons = {}, hass = {}, extra = "" } = {}) 
     if (errors.length) throw new Error(`Map screenshots not made, OpenStreetMap tiles unreachable: ${errors[0]}`);
     await page.waitForTimeout(400);
     if (s.gif) {
-      await leaseGif(page, s);
+      await (s.record || leaseGif)(page, s);
       continue;
     }
     // The card with the 16 px page padding around it, on the theme background.
@@ -254,6 +254,40 @@ function quantize(file) {
 // on the PATH). The card re-renders in place on each toggle, so the GIF alternates the two settled
 // states: unfolded with the pace, projection and chart, then folded back. The canvas is sized on the
 // unfolded card, the taller of the two.
+// Records the bike's own animations (wind, alert waves) in the header as a looping screenshots/<file>.gif: each one
+// goes through whole cycles of its own in BIKE_GIF_S seconds, set frame by frame (never the clock); the slow ones
+// (clouds, stars) stay still, their cycle would not fit.
+const BIKE_GIF_S = 2.4;
+async function bikeGif(page, s) {
+  const dir = mkdtempSync(join(tmpdir(), "rn-frames-"));
+  const fps = 20;
+  const frames = Math.round(BIKE_GIF_S * fps);
+  const box = await page.locator("#root").boundingBox();
+  const clip = { x: 0, y: 0, width: s.width + 32, height: Math.ceil(box.height) + 32 };
+  for (let i = 0; i < frames; i++) {
+    await page.evaluate(
+      ({ type, part, ms }) => {
+        for (const a of document.querySelector(type).shadowRoot.getAnimations()) {
+          a.pause();
+          const d = a.effect.getComputedTiming().duration;
+          a.currentTime = /^vc-(wind|blink)$/.test(a.animationName) ? part * Math.round(ms / d) * d : 0;
+        }
+      },
+      { type: s.type, part: i / frames, ms: BIKE_GIF_S * 1000 },
+    );
+    await page.screenshot({ path: join(dir, `${String(i).padStart(3, "0")}.png`), clip, animations: "allow" });
+  }
+  const out = `${root}screenshots/${s.file}.gif`;
+  const tmp = `${out}.new.gif`;
+  execFileSync("ffmpeg", [
+    "-y", "-loglevel", "error", "-framerate", String(fps), "-i", join(dir, "%03d.png"),
+    "-vf", `scale=${clip.width * 2}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=192[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`,
+    "-fflags", "+bitexact", "-flags:v", "+bitexact", "-loop", "0", tmp,
+  ]);
+  rmSync(dir, { recursive: true });
+  replaceIfChanged(tmp, out);
+}
+
 async function leaseGif(page, s) {
   const toggle = () => page.evaluate((type) => {
     document.querySelector(type).shadowRoot.querySelector("[data-lease-toggle]").click();
@@ -326,7 +360,16 @@ const icons = {
   "battery-heart-variant": "M16.67 4H15V2H9V4H7.33A1.34 1.34 0 0 0 6 5.33V20.67A1.34 1.34 0 0 0 7.33 22H16.67A1.34 1.34 0 0 0 18 20.67V5.33A1.34 1.34 0 0 0 16.67 4M12.58 15.64L12 16.17L11.42 15.64C9.36 13.77 8 12.54 8 11A2.18 2.18 0 0 1 10.2 8.8A2.4 2.4 0 0 1 12 9.63A2.4 2.4 0 0 1 13.8 8.8A2.18 2.18 0 0 1 16 11C16 12.54 14.64 13.77 12.58 15.64Z",
   "shield-car": "M14.42 7.5L16 11H8L9.42 7.5H14.42M9 12C8.45 12 8 12.45 8 13S8.45 14 9 14 10 13.55 10 13 9.55 12 9 12M15 12C14.45 12 14 12.45 14 13S14.45 14 15 14 16 13.55 16 13 15.55 12 15 12M21 5V11C21 16.55 17.16 21.74 12 23C6.84 21.74 3 16.55 3 11V5L12 1L21 5M18 12L15.84 7C15.64 6.42 15.08 6 14.42 6H9.42C8.76 6 8.2 6.42 8 7L6 12V16C6 16.55 6.45 17 7 17H8C8.55 17 9 16.55 9 16V15H15V16C15 16.55 15.45 17 16 17H17C17.55 17 18 16.55 18 16V12Z",
   "speedometer": "M12,16A3,3 0 0,1 9,13C9,11.88 9.61,10.9 10.5,10.39L20.21,4.77L14.68,14.35C14.18,15.33 13.17,16 12,16M12,3C13.81,3 15.5,3.5 16.97,4.32L14.87,5.53C14,5.19 13,5 12,5A8,8 0 0,0 4,13C4,15.21 4.89,17.21 6.34,18.65H6.35C6.74,19.04 6.74,19.67 6.35,20.06C5.96,20.45 5.32,20.45 4.93,20.07V20.07C3.12,18.26 2,15.76 2,13A10,10 0 0,1 12,3M22,13C22,15.76 20.88,18.26 19.07,20.07V20.07C18.68,20.45 18.05,20.45 17.66,20.06C17.27,19.67 17.27,19.04 17.66,18.65V18.65C19.11,17.2 20,15.21 20,13C20,12 19.81,11 19.46,10.1L20.67,8C21.5,9.5 22,11.18 22,13Z",
-  "thermometer": "M15 13V5A3 3 0 0 0 9 5V13A5 5 0 1 0 15 13M12 4A1 1 0 0 1 13 5V8H11V5A1 1 0 0 1 12 4Z"
+  "thermometer": "M15 13V5A3 3 0 0 0 9 5V13A5 5 0 1 0 15 13M12 4A1 1 0 0 1 13 5V8H11V5A1 1 0 0 1 12 4Z",
+  "bicycle-electric": "M19 7C18.44 7 17.91 7.11 17.41 7.28L14.46 1.5H11V3H13.54L14.42 4.72L12 10.13L10.23 5.95C10.5 5.85 10.74 5.58 10.74 5.25C10.74 4.84 10.41 4.5 10 4.5H8C7.58 4.5 7.24 4.84 7.24 5.25S7.58 6 8 6H8.61L10.86 11.25H9.92C9.56 8.85 7.5 7 5 7C2.24 7 0 9.24 0 12S2.24 17 5 17C7.5 17 9.56 15.15 9.92 12.75H12.5L15.29 6.43L16.08 7.96C14.82 8.87 14 10.34 14 12C14 14.76 16.24 17 19 17S24 14.76 24 12 21.76 7 19 7M5 15.5C3.07 15.5 1.5 13.93 1.5 12S3.07 8.5 5 8.5C6.67 8.5 8.07 9.68 8.41 11.25H4V12.75H8.41C8.07 14.32 6.67 15.5 5 15.5M19 15.5C17.07 15.5 15.5 13.93 15.5 12C15.5 10.92 16 9.97 16.77 9.33L18.57 12.85L19.89 12.13L18.1 8.63C18.39 8.56 18.69 8.5 19 8.5C20.93 8.5 22.5 10.07 22.5 12S20.93 15.5 19 15.5M11 20H7L13 23V21H17L11 18V20Z",
+  "battery-alert": "M13 14H11V8H13M13 18H11V16H13M16.7 4H15V2H9V4H7.3C6.6 4 6 4.6 6 5.3V20.6C6 21.4 6.6 22 7.3 22H16.6C17.3 22 17.9 21.4 17.9 20.7V5.3C18 4.6 17.4 4 16.7 4Z",
+  "wrench-clock": "M10 6.2C10 4.3 8.8 2.6 7 2V5.7H4V2C2.2 2.6 1 4.3 1 6.2C1 8.1 2.2 9.8 4 10.4V21.4C4 21.8 4.2 22 4.5 22H6.5C6.8 22 7 21.8 7 21.5V10.5C8.8 9.9 10 8.2 10 6.2M16 8C16 8 15.9 8 16 8C12.1 8.1 9 11.2 9 15C9 18.9 12.1 22 16 22S23 18.9 23 15 19.9 8 16 8M16 20C13.2 20 11 17.8 11 15S13.2 10 16 10 21 12.2 21 15 18.8 20 16 20M15 11V16L18.6 18.2L19.4 17L16.5 15.3V11H15Z",
+  "shield-check": "M10,17L6,13L7.41,11.59L10,14.17L16.59,7.58L18,9M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1Z",
+  "shield-off-outline": "M1,4.27L3,6.27V11C3,16.55 6.84,21.74 12,23C13.87,22.54 15.57,21.56 16.97,20.24L19.23,22.5L20.5,21.22L2.28,3L1,4.27M12,21C8.25,20 5,15.54 5,11.22V8.27L15.59,18.86C14.53,19.89 13.3,20.65 12,21M21,5V11C21,13.28 20.35,15.5 19.23,17.4L17.77,15.95C18.54,14.5 19,12.84 19,11.22V6.3L12,3.18L7.16,5.34L5.65,3.82L12,1L21,5Z",
+  "map-marker-path": "M18,15A3,3 0 0,1 21,18A3,3 0 0,1 18,21C16.69,21 15.58,20.17 15.17,19H14V17H15.17C15.58,15.83 16.69,15 18,15M18,17A1,1 0 0,0 17,18A1,1 0 0,0 18,19A1,1 0 0,0 19,18A1,1 0 0,0 18,17M18,8A1.43,1.43 0 0,0 19.43,6.57C19.43,5.78 18.79,5.14 18,5.14C17.21,5.14 16.57,5.78 16.57,6.57A1.43,1.43 0 0,0 18,8M18,2.57A4,4 0 0,1 22,6.57C22,9.56 18,14 18,14C18,14 14,9.56 14,6.57A4,4 0 0,1 18,2.57M8.83,17H10V19H8.83C8.42,20.17 7.31,21 6,21A3,3 0 0,1 3,18C3,16.69 3.83,15.58 5,15.17V14H7V15.17C7.85,15.47 8.53,16.15 8.83,17M6,17A1,1 0 0,0 5,18A1,1 0 0,0 6,19A1,1 0 0,0 7,18A1,1 0 0,0 6,17M6,3A3,3 0 0,1 9,6C9,7.31 8.17,8.42 7,8.83V10H5V8.83C3.83,8.42 3,7.31 3,6A3,3 0 0,1 6,3M6,5A1,1 0 0,0 5,6A1,1 0 0,0 6,7A1,1 0 0,0 7,6A1,1 0 0,0 6,5M11,19V17H13V19H11M7,13H5V11H7V13Z",
+  "briefcase": "M10,2H14A2,2 0 0,1 16,4V6H20A2,2 0 0,1 22,8V19A2,2 0 0,1 20,21H4C2.89,21 2,20.1 2,19V8C2,6.89 2.89,6 4,6H8V4C8,2.89 8.89,2 10,2M14,6V4H10V6H14Z",
+  "home-heart": "M2,12L12,3L22,12H19V20H5V12H2M12,18L12.72,17.34C15.3,15 17,13.46 17,11.57C17,10.03 15.79,8.82 14.25,8.82C13.38,8.82 12.55,9.23 12,9.87C11.45,9.23 10.62,8.82 9.75,8.82C8.21,8.82 7,10.03 7,11.57C7,13.46 8.7,15 11.28,17.34L12,18Z",
+  "lightbulb-outline": "M12,2A7,7 0 0,1 19,9C19,11.38 17.81,13.47 16,14.74V17A1,1 0 0,1 15,18H9A1,1 0 0,1 8,17V14.74C6.19,13.47 5,11.38 5,9A7,7 0 0,1 12,2M9,21V20H15V21A1,1 0 0,1 14,22H10A1,1 0 0,1 9,21M12,4A5,5 0 0,0 7,9C7,11.05 8.23,12.81 10,13.58V16H14V13.58C15.77,12.81 17,11.05 17,9A5,5 0 0,0 12,4Z",
 };
 
 // Mock Renault integration (Espace, fuel) and Orange Internet On the move data plan.
@@ -547,8 +590,51 @@ const mapHass = {
   },
 };
 
+// An e-bike (Stromer, the integration's own keys), with what a bike of another integration adds: ranges by mode and
+// the next service (Bosch), a remaining range, and an alarm of the user's own. Nothing gives a picture: the drawing.
+const bikeHass = (o = {}) => {
+  const list = {};
+  const st = {};
+  const put = (id, key, state, attributes = {}, device = "bike") => {
+    list[id] = { entity_id: id, device_id: device, platform: device === "bike" ? "stromer" : "mqtt", translation_key: key };
+    st[id] = { entity_id: id, state, last_changed: new Date(NOW - 3 * 3600000).toISOString(), last_updated: new Date(NOW - 12 * 60000).toISOString(), attributes: { friendly_name: id, ...attributes } };
+  };
+  put("sensor.city_bike_battery", "battery_soc", o.battery ?? "72", batt);
+  put("sensor.city_bike_range", "remaining_range", o.range ?? "54", rangeKm());
+  put("sensor.city_bike_distance", "total_distance", "1248", odo);
+  put("sensor.city_bike_speed", "bike_speed", o.speed ?? "0", { unit_of_measurement: "km/h" });
+  put("sensor.city_bike_assist", "assistance_level", "Tour");
+  put("sensor.city_bike_service", "service_due_in_km", "252", rangeKm());
+  put("sensor.city_bike_trip", "trip_distance", "6.2", rangeKm());
+  put("sensor.city_bike_trip_time", "trip_time", "1140", { unit_of_measurement: "s" });
+  for (const [mode, km] of [["Turbo", "29"], ["Sport", "41"], ["Tour", "54"], ["Eco", "82"]]) put(`sensor.city_bike_${mode.toLowerCase()}`, "reachable_range", km, { ...rangeKm(), assist_mode: mode });
+  put("binary_sensor.city_bike_lock", "lock_flag", o.speed ? "off" : "on");
+  put("binary_sensor.city_bike_theft", "theft_flag", o.theft ? "on" : "off");
+  put("switch.city_bike_lock", "lock", "on", { friendly_name: "City bike Lock" });
+  put("switch.city_bike_light", "light", "off", { friendly_name: "City bike Light", icon: "mdi:lightbulb-outline" });
+  put("device_tracker.city_bike", undefined, o.speed ? "Town centre" : "Home", { friendly_name: "City bike" });
+  put("switch.garage_alarm", undefined, "on", {}, "garage");
+  const midnight = new Date(NOW).setHours(0, 0, 0, 0);
+  const rides = [12.4, 13.1, 0, 18.2, 6.5, 14.7, 12.7].map((change, i) => ({ start: new Date(midnight).setDate(new Date(midnight).getDate() - 6 + i), change }));
+  return { entities: list, states: st, devices: { bike: { id: "bike", name: "City bike", model: "ST5", manufacturer: "Stromer" } }, mockStatistics: { "sensor.city_bike_distance": rides } };
+};
+const bikeConfig = { device_id: "bike", entities: { alarm: "switch.garage_alarm" } };
+const bikeRiding = { ...bikeConfig, range_modes: "open", destinations: [{ name: "Work", icon: "mdi:briefcase", distance: 12.4 }, { name: "Family", icon: "mdi:home-heart", distance: 38 }] };
+
 await render(
   [
+    ...["light", "dark"].flatMap((theme) => {
+      const d = theme === "dark" ? "-dark" : "";
+      return [
+        { file: `bike${d}`, type: "vehicle-card", theme, width: 460, config: { ...bikeConfig, rides: "open" }, hass: bikeHass() },
+        { file: `bike-riding${d}`, type: "vehicle-card", theme, width: 460, config: bikeRiding, hass: bikeHass({ speed: "21" }) },
+        { file: `mini-bike${d}`, type: "vehicle-mini-card", theme, width: 280, config: bikeConfig, hass: bikeHass() },
+        { file: `mini-bike-low${d}`, type: "vehicle-mini-card", theme, width: 280, config: bikeConfig, hass: bikeHass({ battery: "9", range: "6" }) },
+        { file: `mini-bike-theft${d}`, type: "vehicle-mini-card", theme, width: 280, config: bikeConfig, hass: bikeHass({ theft: true }) },
+        { file: `bike-wind${d}`, gif: true, record: bikeGif, type: "vehicle-mini-card", theme, width: 280, config: bikeConfig, hass: bikeHass({ speed: "21" }) },
+        { file: `bike-alert${d}`, gif: true, record: bikeGif, type: "vehicle-mini-card", theme, width: 280, config: bikeConfig, hass: bikeHass({ theft: true }) },
+      ];
+    }),
     { file: "espace", type: "vehicle-card", theme: "light", width: 460, config: { plate_department: "35" } },
     { file: "espace-dark", type: "vehicle-card", theme: "dark", width: 460, config: { plate_department: "35" } },
     { file: "lease", type: "vehicle-card", theme: "light", width: 460, config: { plate_department: "35", show_image: false, show_data_plan: false, show_actions: false, show_location: false, expand_lease: true, lease }, hass: leaseHass },

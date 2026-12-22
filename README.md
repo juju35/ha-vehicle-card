@@ -49,7 +49,15 @@
   <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/volvo.png" alt="Volvo" width="48">
 </p>
 
-Custom Lovelace cards for connected cars of **any brand** in Home Assistant — Renault, Tesla, Volvo, Peugeot, Citroën, Opel, Fiat, Jeep (Stellantis), Volkswagen, Audi, Škoda, Seat, Cupra, Kia, Hyundai, Toyota, Mercedes-Benz, Polestar, Ford, Subaru, Nissan… : a **vehicle card**, a **mini card** and a **map card** showing your vehicles.
+<p align="center">
+  <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/bosch.png" alt="Bosch eBike" width="48">&nbsp;
+  <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/cowboy.png" alt="Cowboy" width="48">&nbsp;
+  <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/mahle.png" alt="Mahle" width="48">&nbsp;
+  <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/specialized.png" alt="Specialized" width="48">&nbsp;
+  <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/stromer.png" alt="Stromer" width="48">
+</p>
+
+Custom Lovelace cards for connected cars and **e-bikes** of **any brand** in Home Assistant — Renault, Tesla, Volvo, Peugeot, Citroën, Opel, Fiat, Jeep (Stellantis), Volkswagen, Audi, Škoda, Seat, Cupra, Kia, Hyundai, Toyota, Mercedes-Benz, Polestar, Ford, Subaru, Nissan… : a **vehicle card**, a **mini card** and a **map card** showing your vehicles.
 
 Pick the vehicle, the card finds all its entities by itself, whatever the integration.
 
@@ -61,11 +69,16 @@ Pick the vehicle, the card finds all its entities by itself, whatever the integr
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/espace.png" alt="Renault Espace card" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/tesla.png" alt="Tesla Model 3 card" width="400"> |
 
+| E-bike, locked | E-bike, riding |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/bike.png" alt="E-bike card" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/bike-riding.png" alt="E-bike card while riding" width="400"> |
+
 ## Features
 
 - Range, fuel level, battery level, mileage, outside temperature and tyre pressure (front left, front right, rear left, rear right): whatever your car exposes
 - Fuel gauge when you set the tank capacity, a low range warning (fuel plus battery range on a plug-in hybrid) and an optional low tyre pressure warning
 - Charging status and time left, plug, lock, door and air conditioning status, and **Driving** while the car moves (see [Status pill](#status-pill))
+- **E-bikes** too ([details](#e-bike)): lock and theft alert, next service, range by assist mode, and the rides of the week
 - Location with the time of the last update; tap it to open the map
 - Action buttons for every button of the vehicle (horn, flash lights, air conditioning, start/stop charge, refresh…), pressed with a confirmation tap, and the charge mode picker for electric cars
 - **Extra buttons** of your choice (`buttons`): a switch, a script, a scene, a lock, a climate, your wallbox… toggled, run or locked from the card with the same confirmation tap
@@ -74,7 +87,7 @@ Pick the vehicle, the card finds all its entities by itself, whatever the integr
 - Optional **lease tracking** (LOA): mileage driven against the allowance, theoretical mileage expected today and the gap to it, kilometres left this month and per month until the end, end-of-lease projection (average or last 30 / 90 days) and estimated cost of the excess, always shown as a status; pace, contract year figures and a mileage chart folded by default
 - Optional **Orange Internet On the move** section: data left, percentage, renewal or expiry date
 - **Connected services** subscription of the VW group cars (SEAT, CUPRA… with VW Group Connect): end date and days left, in orange when inactive or ending within 30 days; an **Offline** chip when a Tesla (Teslemetry) has neither mobile network nor Wi-Fi
-- Automatic entity discovery from the device, for [18 car integrations](#supported-integrations) (whatever the entity IDs or the Home Assistant language)
+- Automatic entity discovery from the device, for [18 car integrations and 5 of e-bikes](#supported-integrations) (whatever the entity IDs or the Home Assistant language)
 - Visual editor in the dashboard UI (no YAML needed)
 - English, French, German, Spanish, Serbian (Cyrillic and Latin), Italian, Dutch, European Portuguese, Polish, Romanian, Danish, Swedish, Bulgarian, Russian, Ukrainian, Hungarian, Slovak, Czech, Slovenian, Latvian and Greek, follows the Home Assistant language
 - Light and dark theme compatible
@@ -112,6 +125,7 @@ The card picks the vehicle's entities by their translation keys (and entity IDs)
 | [VW Group Connect (vag_connect)](https://github.com/its-me-prash/vwgroup-connect-ha), <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/brands/volkswagen.svg" alt="" width="16"> [Volkswagen We Connect](https://github.com/robinostlund/homeassistant-volkswagencarnet) | Volkswagen, Audi, Seat, Cupra, Škoda | ✅ (renders) |
 | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/uconnect.png" alt="" width="16"> [Uconnect](https://github.com/hass-uconnect/hass-uconnect) | Fiat, Jeep, Alfa Romeo, Ram, Chrysler, Dodge | ✅ |
 | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/brands/polestar.svg" alt="" width="16"> [Polestar](https://github.com/leeyuentuen/polestar_api), <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/fordpass.png" alt="" width="16"> [FordPass](https://github.com/itchannel/fordpass-ha) | Polestar, Ford | — |
+| <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/specialized.png" alt="" width="16"> [Specialized Turbo](https://www.home-assistant.io/integrations/specialized_turbo/) (built in), <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/cowboy.png" alt="" width="16"> [Cowboy](https://github.com/elsbrock/cowboy-ha), <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/stromer.png" alt="" width="16"> [Stromer](https://github.com/CoMPaTech/stromer), <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/bosch.png" alt="" width="16"> [Bosch eBike](https://github.com/Xunil99/ha-bosch-ebike), <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/mahle.png" alt="" width="16"> [MySmartBike](https://github.com/ReneNulschDE/ha-mysmartbike) | [E-bikes](#e-bike): Specialized, Cowboy, Stromer, and those with a Bosch or Mahle motor | A drawing, or your own `image` |
 | Any other integration | Any car with a `device_tracker` and sensors | Your own `image` |
 
 A vehicle of these integrations (Tesla's apart) can be picked even when it gives no location (a SEAT, CUPRA or Volkswagen read by VW Group Connect through the EU Data Act portal only, say): it is only missing from the map card.
@@ -384,6 +398,44 @@ battery_severity:
 
 The fuel bar shows for a fuel level in %, or for a fuel quantity with `fuel_tank_capacity`.
 
+### E-bike
+
+A bike of the [supported integrations](#supported-integrations) is shown as a bike, with nothing to set. Another device is one with `profile: bike`, its values found by their names or given in `entities`.
+
+- The header draws the bike in its street: at its stand with the padlock when locked, riding, leaning with a red light on a theft alert or a crash, and its battery lights
+- In the body, the picture of the bike (`image`, or the integration's), else a large drawing of it
+- Battery, range and mileage, the location, the next service, the alarm, and the buttons of its lock and its light
+- **Range by mode** (folded): each assist mode's range, and whether your `destinations` are within reach
+- **Rides** (folded): the distance of each of the last seven days, from Home Assistant's statistics, and the last ride
+
+Each part shows only when the bike gives it. A bike also shows on the map card.
+
+```yaml
+type: custom:vehicle-card
+device_id: 5a8c1932ddf3f29163a275f06789b1bf
+low_range: 10
+range_modes: open
+destinations:
+  - name: Work
+    icon: mdi:briefcase
+    distance: 12.4   # there and back
+  - name: Family
+    distance: 38
+entities:
+  alarm: switch.garage_alarm
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `profile` | `auto` | `auto` (a bike for the bike integrations), `car` or `bike` |
+| `range_modes` | `folded` | The ranges by mode and the destinations: `folded`, `open` or `none` |
+| `rides` | `folded` | The rides: `folded`, `open` or `none` |
+| `modes` | Auto | YAML only: the range sensors by mode, a list of entity IDs or of `entity` and `name` |
+| `destinations` | — | YAML only: `name`, `distance` (there and back, in the unit of the ranges) and an optional `icon` |
+| `low_range` | `15` | For a bike, 15 km; without a range sensor, the warning comes at 15 % of battery |
+
+`entities` also takes, for a bike: `battery_level`, `battery_autonomy`, `mileage`, `speed`, `moving`, `assist`, `location`, `lock`, `lock_status` (on = unlocked), `lock_flag` (on = locked), `charging`, `theft`, `crash`, `alarm` (an alarm panel, a switch or a binary sensor), `service_distance`, `service_days`, `trip_distance`, `trip_time` and `trip_end`.
+
 ### Minimal
 
 ```yaml
@@ -458,6 +510,7 @@ entities:
 | `fuel_severity` | ❌ | — | Same for the fuel bar |
 | `tap_action` | ❌ | `more-info` | Action on a tap on a tile, chip or row ([Home Assistant actions](https://www.home-assistant.io/dashboards/actions/)); `action: none` for no dialog |
 | `hold_action` | ❌ | `none` | Action on a press held for half a second on a tile, chip or row |
+| `profile`, `range_modes`, `rides`, `modes`, `destinations` | ❌ | — | For an e-bike: see [E-bike](#e-bike) |
 | `extra_tiles` | ❌ | — | Extra tiles after the card's own: a list of entity IDs, or of objects with `entity` and optional `name`, `icon`, `bar` (`false`: no bar under a state in %), `tap_action`, `hold_action`. In the visual editor while it is a list of entity IDs. See [Extra tiles](#extra-tiles) |
 | `tile_options` | ❌ | — | YAML only. Per tile (`battery_level`, `battery_autonomy`, `fuel_autonomy`, `fuel`, `mileage`, `outside_temperature`, `tyres`): `name`, `icon`, `tap_action`, `hold_action` (see [Tiles: names, icons and actions](#tiles-names-icons-and-actions)); `status`: the status pill's `tap_action` and `hold_action` (see [Status pill](#status-pill)) |
 | `buttons` | ❌ | — | Extra action buttons: a list of entity IDs (`button`, `switch`, `input_boolean`, `script`, `scene`, `automation`, `lock`, `climate`, `light`, `fan`, `cover`…), after the vehicle's own buttons. A tap presses, runs, locks / unlocks or toggles the entity, after the confirmation tap |
@@ -627,6 +680,25 @@ GLC 300 e (plug-in hybrid) with [Mercedes-Benz (mbapi2020)](https://github.com/R
 | Light | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/glc.png" alt="glc card" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/mini-glc.png" alt="glc mini card" width="280"> |
 | Dark | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/glc-dark.png" alt="glc card dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/mini-glc-dark.png" alt="glc mini card dark" width="280"> |
 
+### E-bike
+
+A city bike with the drawing, its alarm and its service; on the road, with the range by mode and two destinations; and the mini card, locked, almost empty and with a theft alert.
+
+| | Light | Dark |
+|---|---|---|
+| Locked, with the rides | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/bike.png" alt="E-bike, locked, with the rides" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/bike-dark.png" alt="E-bike, locked, with the rides, dark" width="400"> |
+| Riding, with the range by mode | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/bike-riding.png" alt="E-bike, riding, with the range by mode" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/bike-riding-dark.png" alt="E-bike, riding, with the range by mode, dark" width="400"> |
+| Mini card | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/mini-bike.png" alt="E-bike, mini card" width="280"> | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/mini-bike-dark.png" alt="E-bike, mini card, dark" width="280"> |
+| Mini card, low range | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/mini-bike-low.png" alt="E-bike, mini card, low range" width="280"> | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/mini-bike-low-dark.png" alt="E-bike, mini card, low range, dark" width="280"> |
+| Mini card, theft alert | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/mini-bike-theft.png" alt="E-bike, mini card, theft alert" width="280"> | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/mini-bike-theft-dark.png" alt="E-bike, mini card, theft alert, dark" width="280"> |
+
+**Animations**: lines of wind behind the bike while it rides; waves around it on a theft alert or a crash. Both are still when the system asks for reduced motion.
+
+| | Light | Dark |
+|---|---|---|
+| Wind while riding | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/bike-wind.gif" alt="E-bike, wind while riding" width="280"> | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/bike-wind-dark.gif" alt="E-bike, wind while riding, dark" width="280"> |
+| Waves on a theft alert | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/bike-alert.gif" alt="E-bike, waves on a theft alert" width="280"> | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/bike-alert-dark.gif" alt="E-bike, waves on a theft alert, dark" width="280"> |
+
 ### Map card
 
 The map card has the vehicle card's illustrated header. With vehicles of two brands (Renault and Tesla), the header icon carries no brand logo and the pill counts the vehicles at home; with one vehicle, the pill shows its zone, the model sits below the title and the scene has its charging post.
@@ -665,7 +737,7 @@ The **brand** comes from the device's manufacturer (else from the integration). 
 npm install
 npm run build        # stamps the version of package.json into dist/vehicle-card.js, writes dist/vehicle-card-brands.js
 npm run check        # builds and checks the card (run in CI)
-npm run screenshots  # renders the card with mock Renault vehicles into screenshots/, lease.gif and lease-dark.gif included (Playwright + ffmpeg/ffprobe); a file is only rewritten when its pixels change
+npm run screenshots  # renders the card with mock Renault vehicles into screenshots/, the GIFs included (Playwright + ffmpeg/ffprobe); a file is only rewritten when its pixels change
 ```
 
 The map libraries in `vendor/` (Leaflet, MapLibre GL and its Leaflet adapter) are vendored as-is; the build copies them next to the card, which loads them on demand for the map card.
