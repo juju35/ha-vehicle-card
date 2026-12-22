@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.16.0 - 2026-12-22
+
+### Features
+- The clouds of the illustrated header are redrawn in relief, day and night: rounded puffs, a light edge and a soft shade (the e-bike's street too).
+
 ## 3.15.0 - 2026-12-22
 
 ### Features

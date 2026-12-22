@@ -29,6 +29,11 @@ export function rnUid() {
   return `vc${rnUidSeq.toString(36)}`;
 }
 
+// A cloud in relief at (x, y): rounded puffs, a light edge and a soft shade.
+export function rnCloud(x, y, scale, cls = '') {
+  return `<g transform="translate(${x} ${y})"><g class="vc-cloud${cls}"><g transform="scale(${scale})"><g class="puff"><circle cx="-17" cy="0" r="7.5"/><circle cx="-8" cy="-7" r="9.5"/><circle cx="5" cy="-10" r="12"/><circle cx="17" cy="-3" r="9"/><circle cx="25" cy="2" r="5.6"/><rect x="-25" y="-2" width="56" height="9.6" rx="4.8"/></g><path class="hi" d="M-15 -6a9 9 0 0 1 9 -7M-1 -17a11 11 0 0 1 9 -2.4"/><path class="lo" d="M-7 3a7 7 0 0 1 9 -5M9 4a8 8 0 0 1 9 -6"/></g></g></g>`;
+}
+
 // A plain car drawn when there is no picture of the car (show_image: false, no picture entity).
 export function rnSceneCar() {
   return '<g class="vc-car" transform="translate(76 79) scale(2.1)"><path class="vc-body" d="M0 -6 Q1 -11 8 -12 L14 -16 H26 L33 -12 Q40 -11 40 -6 V-2 H0Z"/>' +
@@ -59,8 +64,8 @@ export function rnSceneSvg(o) {
     `<defs><radialGradient id="${g}"><stop offset="0" stop-color="#ffd27a" stop-opacity=".55"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient></defs>` +
     `<g class="vc-night">${stars}<circle class="vc-moon" cx="148" cy="12" r="5.5"/><circle class="vc-moon-cut" cx="150.5" cy="10" r="4.5"/></g>` +
     '<g class="vc-day"><circle class="vc-sun-halo" cx="148" cy="12" r="9"/><circle class="vc-sun" cx="148" cy="12" r="6"/></g>' +
-    '<path class="vc-cloud" transform="translate(66 14)" d="M-14,4 C-17,4 -18,0 -14.5,-1 C-14,-5 -8,-6 -6,-3 C-4,-8 4,-8 5,-2 C9,-3 12,0 10,4 Z"/>' +
-    '<path class="vc-cloud c2" transform="translate(114 24) scale(.75)" d="M-14,4 C-17,4 -18,0 -14.5,-1 C-14,-5 -8,-6 -6,-3 C-4,-8 4,-8 5,-2 C9,-3 12,0 10,4 Z"/>' +
+    rnCloud(66, 13, 0.55) +
+    rnCloud(114, 24, 0.4, ' c2') +
     '<path class="vc-hill far" d="M0,80 C30,70 60,64 100,66 C140,68 170,60 200,62 L200,80Z"/><path class="vc-hill" d="M0,80 C40,74 90,75 200,72 L200,80Z"/>' +
     `<g class="vc-lamp"><circle class="vc-halo" cx="46" cy="40" r="16" fill="url(#${g})"/><rect class="vc-pole" x="38.4" y="38" width="1.4" height="42"/>` +
     '<path class="vc-arm" d="M39 39 Q39 36 43 36 H47"/><rect class="vc-head" x="43" y="36" width="7" height="2.4" rx="1"/><rect class="vc-bulb" x="44" y="38.2" width="5" height="1.2" rx=".6"/></g>' +
@@ -105,8 +110,9 @@ export var RN_SCENE_STYLE =
   '.vc-sun { fill: #ffd65a; } .vc-sun-halo { fill: #ffd65a; opacity: .28; }' +
   '.vc-moon { fill: #f3eed2; } .vc-moon-cut { fill: #0c1b37; } .vc-star { fill: #fff; opacity: .8; }' +
   '.vc-star.tw { animation: vc-twinkle 3.2s ease-in-out infinite alternate; }' +
-  '.vc-cloud { fill: #fff; opacity: .92; animation: vc-drift 6s ease-in-out infinite alternate; } .vc-cloud.c2 { animation-duration: 8s; }' +
-  '.night .vc-cloud { opacity: .1; }' +
+  '.vc-cloud .puff { fill: #f1f7fd; } .vc-cloud .hi, .vc-cloud .lo { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; } .vc-cloud .lo { stroke: #b7cfe6; opacity: .75; }' +
+  '.vc-cloud { animation: vc-drift 6s ease-in-out infinite alternate; } .vc-cloud.c2 { animation-duration: 8s; }' +
+  '.night .vc-cloud .puff { fill: #485c7e; } .night .vc-cloud .hi { opacity: .22; } .night .vc-cloud .lo { stroke: #2c3c5b; }' +
   '.vc-hill.far { fill: #a7d39f; } .vc-hill { fill: #86c27f; } .night .vc-hill.far { fill: #1d3a4a; } .night .vc-hill { fill: #17303d; }' +
   '.vc-bush { fill: #4f9a3a; } .night .vc-bush { fill: #1e3d2a; }' +
   '.vc-pole, .vc-head { fill: #5f6b7a; } .vc-arm { fill: none; stroke: #5f6b7a; stroke-width: 1.2; } .vc-bulb { fill: #e8e0d0; }' +
