@@ -1,4 +1,4 @@
-// Renders the cards with mock data and saves the README screenshots and lease.gif / lease-dark.gif.
+// Renders the cards with mock data and saves the README screenshots and GIFs (lease, bike-wind, bike-alert).
 // Usage: npm run build && npm run screenshots  (CHROMIUM_PATH=/path/to/chrome to use another browser;
 // ffmpeg and ffprobe must be on the PATH: GIF, map shots' palette and the pixel comparison below).
 // A file is only rewritten when its decoded pixels change: a rerun that renders the same image (another
@@ -191,7 +191,7 @@ export async function render(shots, { icons = {}, hass = {}, extra = "" } = {}) 
     if (errors.length) throw new Error(`Map screenshots not made, OpenStreetMap tiles unreachable: ${errors[0]}`);
     await page.waitForTimeout(400);
     if (s.gif) {
-      await leaseGif(page, s);
+      await (s.record || leaseGif)(page, s);
       continue;
     }
     // The card with the 16 px page padding around it, on the theme background.
@@ -254,6 +254,40 @@ function quantize(file) {
 // on the PATH). The card re-renders in place on each toggle, so the GIF alternates the two settled
 // states: unfolded with the pace, projection and chart, then folded back. The canvas is sized on the
 // unfolded card, the taller of the two.
+// Records the bike's own animations (wind, alert waves) in the header as a looping screenshots/<file>.gif: each one
+// goes through whole cycles of its own in BIKE_GIF_S seconds, set frame by frame (never the clock); the slow ones
+// (clouds, stars) stay still, their cycle would not fit.
+const BIKE_GIF_S = 2.4;
+async function bikeGif(page, s) {
+  const dir = mkdtempSync(join(tmpdir(), "rn-frames-"));
+  const fps = 20;
+  const frames = Math.round(BIKE_GIF_S * fps);
+  const box = await page.locator("#root").boundingBox();
+  const clip = { x: 0, y: 0, width: s.width + 32, height: Math.ceil(box.height) + 32 };
+  for (let i = 0; i < frames; i++) {
+    await page.evaluate(
+      ({ type, part, ms }) => {
+        for (const a of document.querySelector(type).shadowRoot.getAnimations()) {
+          a.pause();
+          const d = a.effect.getComputedTiming().duration;
+          a.currentTime = /^vc-(wind|blink)$/.test(a.animationName) ? part * Math.round(ms / d) * d : 0;
+        }
+      },
+      { type: s.type, part: i / frames, ms: BIKE_GIF_S * 1000 },
+    );
+    await page.screenshot({ path: join(dir, `${String(i).padStart(3, "0")}.png`), clip, animations: "allow" });
+  }
+  const out = `${root}screenshots/${s.file}.gif`;
+  const tmp = `${out}.new.gif`;
+  execFileSync("ffmpeg", [
+    "-y", "-loglevel", "error", "-framerate", String(fps), "-i", join(dir, "%03d.png"),
+    "-vf", `scale=${clip.width * 2}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=192[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`,
+    "-fflags", "+bitexact", "-flags:v", "+bitexact", "-loop", "0", tmp,
+  ]);
+  rmSync(dir, { recursive: true });
+  replaceIfChanged(tmp, out);
+}
+
 async function leaseGif(page, s) {
   const toggle = () => page.evaluate((type) => {
     document.querySelector(type).shadowRoot.querySelector("[data-lease-toggle]").click();
@@ -597,6 +631,8 @@ await render(
         { file: `mini-bike${d}`, type: "vehicle-mini-card", theme, width: 280, config: bikeConfig, hass: bikeHass() },
         { file: `mini-bike-low${d}`, type: "vehicle-mini-card", theme, width: 280, config: bikeConfig, hass: bikeHass({ battery: "9", range: "6" }) },
         { file: `mini-bike-theft${d}`, type: "vehicle-mini-card", theme, width: 280, config: bikeConfig, hass: bikeHass({ theft: true }) },
+        { file: `bike-wind${d}`, gif: true, record: bikeGif, type: "vehicle-mini-card", theme, width: 280, config: bikeConfig, hass: bikeHass({ speed: "21" }) },
+        { file: `bike-alert${d}`, gif: true, record: bikeGif, type: "vehicle-mini-card", theme, width: 280, config: bikeConfig, hass: bikeHass({ theft: true }) },
       ];
     }),
     { file: "espace", type: "vehicle-card", theme: "light", width: 460, config: { plate_department: "35" } },
