@@ -2550,3 +2550,37 @@ test("charter: no filled button — the action buttons and the map popup's are o
   assert.match(source, /' padding: 6px 11px; border-radius: 18px; background: transparent; border: 1px solid color-mix\(in srgb, var\(--primary-text-color, #212121\) 18%, transparent\);/);
   assert.match(source, /'\.btn\.armed \{ border-color: color-mix\(in srgb, var\(--rn-accent\) 60%, transparent\);/);
 });
+
+test("the map is freed once the card has left the page, and kept when it comes straight back", () => {
+  const { ctx: page, defined: cards } = loadCard();
+  const timers = new Map();
+  page.setTimeout = (fn, ms) => {
+    timers.set(timers.size + 1, { fn, ms });
+    return timers.size;
+  };
+  page.clearTimeout = (id) => timers.delete(id);
+  const teardown = () => [...timers.values()].filter((t) => t.ms === 1000);
+  const card = new cards["renault-map-card"]();
+  let removed = 0;
+  const map = { remove: () => removed++ };
+  Object.assign(card, { _map: map, _layer: {}, _markers: { d1: {} }, _markerSet: "d1", _fitted: true, isConnected: false });
+  card.disconnectedCallback();
+  assert.equal(teardown().length, 1);
+  // Straight back: the map is kept
+  card.isConnected = true;
+  card.connectedCallback();
+  assert.equal(teardown().length, 0);
+  assert.equal(card._map, map);
+  // Gone for good: freed
+  card.isConnected = false;
+  card.disconnectedCallback();
+  teardown()[0].fn();
+  assert.equal(removed, 1);
+  assert.equal(card._map, null);
+  assert.equal(Object.keys(card._markers).length, 0);
+  // Back on the page later: built again
+  let updates = 0;
+  Object.assign(card, { _config: {}, _hass: {}, _update: () => updates++, isConnected: true });
+  card.connectedCallback();
+  assert.equal(updates, 1);
+});
