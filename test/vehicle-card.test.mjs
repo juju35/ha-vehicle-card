@@ -2584,3 +2584,36 @@ test("the map is freed once the card has left the page, and kept when it comes s
   card.connectedCallback();
   assert.equal(updates, 1);
 });
+
+test("map card: a trackpad pinch zooms around the pointer, the plain wheel is left to the page", () => {
+  const frames = [];
+  const timers = [];
+  const saved = ctx.setTimeout;
+  Object.assign(ctx, { requestAnimationFrame: (run) => frames.push(run), cancelAnimationFrame() {}, setTimeout: (run) => timers.push(run) });
+  const point = { subtract: () => point, divideBy: () => point };
+  const calls = [];
+  const card = Object.create(RenaultMapCard.prototype);
+  card._map = {
+    options: { zoomSnap: 0.25 }, getZoom: () => 13, getMinZoom: () => 0, getMaxZoom: () => 14, _limitZoom: (z) => Math.round(z * 4) / 4,
+    _stop() {}, mouseEventToContainerPoint: () => point, containerPointToLatLng: () => point, getSize: () => point, project: () => point, unproject: () => point,
+    _moveStart: () => calls.push("start"), _move: (_c, z) => calls.push(z), _animateZoom: (_c, z) => calls.push(["end", z]),
+  };
+  const heard = {};
+  card._listenPinch({ addEventListener: (type, run) => { heard[type] = run; } });
+  const event = (more) => ({ prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {}, ...more });
+  const plain = event({ deltaY: -10 });
+  heard.wheel(plain);
+  assert.deepEqual([plain.prevented, calls.length], [false, 0]);
+  const pinch = event({ deltaY: -20, deltaMode: 0, ctrlKey: true });
+  heard.wheel(pinch);
+  frames.shift()();
+  timers.shift()();
+  assert.deepEqual([pinch.prevented, calls], [true, ["start", 13.3, ["end", 13.25]]]);
+  // Safari's own events, up to the last zoom level.
+  calls.length = 0;
+  heard.gesturestart(event());
+  heard.gesturechange(event({ scale: 8 }));
+  heard.gestureend(event());
+  assert.deepEqual(calls, ["start", ["end", 14]]);
+  ctx.setTimeout = saved;
+});

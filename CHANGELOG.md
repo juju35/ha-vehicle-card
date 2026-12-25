@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.17.2 - 2026-12-25
+
+### Fixes
+- Map card: pinching on a trackpad zooms the map, in Safari too, instead of the page. Scrolling with two fingers still scrolls the page.
+
 ## 3.17.1 - 2026-12-25
 
 ### Fixes
