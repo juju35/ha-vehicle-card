@@ -216,11 +216,17 @@ export class RenaultMapCard extends HTMLElement {
   }
 
   connectedCallback() {
+    // Back before the delayed teardown (moved in the page, editor preview): the map is kept.
+    clearTimeout(this._destroyTimer);
     rnRetryPictures(this, this._root);
-    if (!this._map) return;
+    if (this._root) this._pillResize?.observe(this._root.querySelector('ha-card'));
+    if (!this._map) {
+      // Freed while the card was off the page, or never built: built now.
+      if (this._config && this._hass) this._update();
+      return;
+    }
     if (this._fsLink && !this._onFsChange) this._bindFs();
     if (this._resizeObserver) this._resizeObserver.observe(this._root.querySelector('.map'));
-    this._pillResize?.observe(this._root.querySelector('ha-card'));
     this._scheduleTokenRefresh();
     // The token may have expired while the card was detached.
     if (this._tiles?.getMaplibreMap) {
@@ -246,6 +252,28 @@ export class RenaultMapCard extends HTMLElement {
       this._pseudoFs = false;
       this._fullscreenChanged();
     }
+    // Leaflet and the WebGL context of the vector map are freed, unless the card comes straight back: Leaflet listens
+    // to the window, which kept every map ever shown in memory.
+    clearTimeout(this._destroyTimer);
+    if (this._map) this._destroyTimer = setTimeout(() => { if (!this.isConnected) this._destroyMap(); }, 1000);
+  }
+
+  _destroyMap() {
+    this._resizeObserver?.disconnect();
+    this._resizeObserver = null;
+    clearInterval(this._tokenTimer);
+    this._map?.remove();
+    this._map = null;
+    this._layer = null;
+    this._tiles = null;
+    this._tilesProxied = false;
+    this._tilesLoadedKey = null;
+    this._markers = {};
+    this._homeMarker = null;
+    this._markerSet = '';
+    this._bounds = null;
+    this._fitted = false;
+    this._fsLink = null;
   }
 
   getCardSize() {
@@ -423,6 +451,8 @@ export class RenaultMapCard extends HTMLElement {
     rnLoadLeaflet().then((L) => {
       this._leafletError = false;
       message.hidden = true;
+      // Off the page: no new map (nor WebGL context) until connectedCallback.
+      if (!this._map && this.isConnected === false) return;
       this._ensureMap(L);
       this._drawMarkers(L, vehicles);
     }).catch((err) => {

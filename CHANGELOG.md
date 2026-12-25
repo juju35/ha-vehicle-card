@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.17.1 - 2026-12-25
+
+### Fixes
+- Map card: the map and its WebGL context are freed when the card leaves the page (another dashboard or panel). Each map shown stayed in the browser's memory until the page was reloaded. Back on the page, the map is centred on the vehicles again.
+
 ## 3.17.0 - 2026-12-25
 
 ### Features
