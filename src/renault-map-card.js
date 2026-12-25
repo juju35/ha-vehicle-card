@@ -259,6 +259,8 @@ export class RenaultMapCard extends HTMLElement {
   }
 
   _destroyMap() {
+    clearTimeout(this._pinchTimer);
+    this._pinch = null;
     this._resizeObserver?.disconnect();
     this._resizeObserver = null;
     clearInterval(this._tokenTimer);
@@ -369,6 +371,7 @@ export class RenaultMapCard extends HTMLElement {
       '<style>' + RN_LEAFLET_CSS + '</style><style class="mlcss"></style>' +
       '<style>' + RenaultMapCard._styles() + '</style>' +
       '<ha-card><div class="header" hidden></div><div class="message" hidden></div><div class="map"></div></ha-card>';
+    this._listenPinch(this._root.querySelector('.map'));
     // The status pill's place is measured (see RenaultCard._fitPill): again when the card's width changes.
     if (window.ResizeObserver) {
       this._pillResize = new ResizeObserver(() => { this._fitPill(); });
@@ -506,6 +509,66 @@ export class RenaultMapCard extends HTMLElement {
       '<div class="g-road"></div>' + rnSceneSvg({ uid: this._uid, img: img, charger: st.charger }) +
       `<div class="htext"><div class="vc-icon st-${st.level}"><ha-icon icon="${vehicles.length > 1 ? 'mdi:map-marker-multiple' : 'mdi:map-marker'}"></ha-icon>` +
       (brand ? `<span class="bbadge">${brand}</span>` : '') + `</div><div class="titles">${trow}${subtitle}</div></div></div>`;
+  }
+
+  // Pinch on a trackpad: Leaflet follows two fingers on a touch screen only. Chrome and Firefox send a wheel with
+  // ctrlKey, Safari gesture events of its own; the plain wheel still scrolls the page.
+  _listenPinch(el) {
+    el.addEventListener('wheel', (ev) => {
+      if (!ev.ctrlKey || !this._map) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (!this._pinch) this._pinchStart(ev);
+      var px = ev.deltaMode ? ev.deltaY * 16 : ev.deltaY;
+      // A notch of a mouse's wheel (Ctrl held) is worth less than its hundred pixels.
+      this._pinchTo(this._pinch.zoom - Math.max(-25, Math.min(25, px)) * 0.015);
+      clearTimeout(this._pinchTimer);
+      this._pinchTimer = setTimeout(() => { this._pinchEnd(); }, 150);
+    }, { capture: true, passive: false });
+    // Safari on an iPhone or an iPad sends them too, with the touches that Leaflet already follows.
+    if ('ontouchstart' in window) return;
+    var gesture = (type, run) => {
+      el.addEventListener(type, (ev) => {
+        if (!this._map) return;
+        ev.preventDefault();
+        run(ev);
+      });
+    };
+    gesture('gesturestart', (ev) => { this._pinchStart(ev); });
+    gesture('gesturechange', (ev) => { if (this._pinch) this._pinchTo(this._pinch.from + Math.log2(ev.scale)); });
+    gesture('gestureend', () => { this._pinchEnd(); });
+  }
+
+  _pinchStart(ev) {
+    var map = this._map;
+    map._stop();
+    var at = map.mouseEventToContainerPoint(ev);
+    this._pinch = { from: map.getZoom(), zoom: map.getZoom(), around: map.containerPointToLatLng(at), off: at.subtract(map.getSize().divideBy(2)) };
+    map._moveStart(true, false);
+  }
+
+  // Another zoom, what is under the pointer staying there; drawn once a frame, as Leaflet does for two fingers.
+  _pinchTo(zoom) {
+    var map = this._map;
+    var pinch = this._pinch;
+    if (!Number.isFinite(zoom)) return;
+    pinch.zoom = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), zoom));
+    pinch.center = map.unproject(map.project(pinch.around, pinch.zoom).subtract(pinch.off), pinch.zoom);
+    pinch.frame = pinch.frame || requestAnimationFrame(() => {
+      pinch.frame = null;
+      if (this._pinch === pinch && this._map === map) map._move(pinch.center, pinch.zoom, { pinch: true, round: false });
+    });
+  }
+
+  // The end of a pinch: on to the nearest zoom step.
+  _pinchEnd() {
+    var map = this._map;
+    var pinch = this._pinch;
+    this._pinch = null;
+    if (!pinch || !map) return;
+    cancelAnimationFrame(pinch.frame);
+    if (pinch.center) map._animateZoom(pinch.center, map._limitZoom(pinch.zoom), true, map.options.zoomSnap);
+    else map._moveEnd(false);
   }
 
   _ensureMap(L) {
