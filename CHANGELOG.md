@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.17.0 - 2026-12-25
+
+### Features
+- **Age of each value** (`freshness: true`, off by default, #132): each tile and the location say when the car really measured the value, from the dates its integration exposes (Renault, Stellantis Vehicles, Mercedes-Benz, Volkswagen We Connect, VW Group Connect, Kia / Hyundai, Uconnect, Polestar; the location only for Toyota and Subaru), never from Home Assistant's own update times. Past `freshness_max_age` hours (24 by default), or when the integration kept it without a new reading, the value is marked as the last known one; without a date the card says so, and an entity without a value keeps its tile, marked unavailable. The car is never woken up nor refreshed.
+- `freshness_entities` (YAML only) gives your own date for a value. `freshness` and `freshness_max_age` are in the visual editor, translated into the 22 languages.
+
 ## 3.16.0 - 2026-12-22
 
 ### Features
