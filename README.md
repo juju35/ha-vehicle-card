@@ -80,6 +80,7 @@ Pick the vehicle, the card finds all its entities by itself, whatever the integr
 - Charging status and time left, plug, lock, door and air conditioning status, and **Driving** while the car moves (see [Status pill](#status-pill))
 - **E-bikes** too ([details](#e-bike)): lock and theft alert, next service, range by assist mode, and the rides of the week
 - Location with the time of the last update; tap it to open the map
+- Optional **age of each value** ([details](#age-of-each-value)): when the car really measured it, recent, last known or unavailable, without ever waking the car
 - Action buttons for every button of the vehicle (horn, flash lights, air conditioning, start/stop charge, refresh…), pressed with a confirmation tap, and the charge mode picker for electric cars
 - **Extra buttons** of your choice (`buttons`): a switch, a script, a scene, a lock, a climate, your wallbox… toggled, run or locked from the card with the same confirmation tap
 - The brand's logo next to the name (34 brands), black on light themes and white on dark themes
@@ -311,6 +312,46 @@ tile_options:
               - device_tracker.car_location
 ```
 
+### Age of each value
+
+`freshness: true` (**Age of each value** in the visual editor) writes under each tile, and in the location row, when the car really measured the value:
+
+- **recent**: its age, for example *2 hours ago*
+- **old**: *Last known · 3 days ago*, past `freshness_max_age` hours (24 by default), or as soon as the integration says that it kept the value without a new reading
+- **no date**: the integration does not say when the value was measured
+- **unavailable**: the entity has no value now; the tile stays, with a dash. Home Assistant drops the value of an unavailable entity, so the card has no last known value to show there
+
+Hold the pointer over the age for the exact date. The card only reads entities: it never refreshes nor wakes the car for this. It never uses Home Assistant's own `last_changed` / `last_updated` either, since a restart or a poll of cached values moves them.
+
+| Integration | Values with a date | Read from |
+|---|---|---|
+| Renault | Battery level and range; outside temperature; location. Not the mileage, the fuel nor the tyres (Renault gives no date for them) | `battery_last_activity`, `hvac_last_activity` and `location_last_activity` sensors, **disabled by default**: enable them on the device page |
+| Stellantis Vehicles | Tiles; location | *Last updated* attribute of each sensor, `position_updated_at` of the tracker. The integration moves the first one only when the value changes: a value measured again unchanged keeps its older date |
+| Mercedes-Benz (mbapi2020) | Tiles, tyres; location | `timestamp` attribute of each entity |
+| Volkswagen We Connect | Tiles; location | `last_updated` attribute of each entity |
+| VW Group Connect | Values read from the EU Data Act portal, volkswagen.de or a held push, when they are dated; location | `data_captured_at` attribute, `position_captured_at` of the tracker |
+| Kia / Hyundai | Battery level and range, fuel level and range, outside temperature; location. Not the mileage nor the tyres | `last_updated_at` and `location_last_updated_at` sensors. A date within the minute after the last poll (`last_scanned_at`) is left out: the integration writes the time of the poll when the car gives none |
+| Uconnect | Mileage, fuel level and range, tyres (not for an electric or plug-in hybrid car, whose two statuses share one date); location | `timestamp_info` and `last_location_update` sensors |
+| Polestar | Battery level and range; mileage | `last_updated_battery_data` and `last_updated_odometer_data` sensors |
+| Toyota, Subaru | Location only | `location_timestamp`, `Position timestamp` attributes of the tracker |
+| Tesla Fleet, Teslemetry, Tessie, Volvo, Škoda, MySkoda, FordPass, Nissan Leaf, e-bikes, others | None found by the card | `freshness_entities` below |
+
+`freshness_entities` (YAML only) gives your own date for a value, by its key (those of `tiles`, and `location`): an entity whose state is a date and time, or an entity and one of its attributes. It replaces the integration's. Use one that holds the time of the measurement, not of the last poll.
+
+```yaml
+freshness: true
+freshness_max_age: 12     # hours
+freshness_entities:
+  mileage: sensor.car_mileage_measured_at
+  battery_level:
+    entity: sensor.car_api
+    attribute: battery_time
+```
+
+| Light | Dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/freshness.png" alt="Age of each value" width="387"> | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/freshness-dark.png" alt="Age of each value, dark theme" width="387"> |
+
 ### Extra tiles
 
 `extra_tiles` adds any entity as a tile after the card's own: one your integration exposes but the card does not show (alarm, speed, fuel left in litres and in %, battery health…), or an entity of another device. Each tile takes its name (without the vehicle's name), its icon and its state from Home Assistant; a state in % gets a bar. The `tiles` option does not hide them.
@@ -498,6 +539,9 @@ entities:
 | `fuel_tank_capacity` | ❌ | — | Tank capacity in litres; shows the fuel gauge |
 | `low_range` | ❌ | `100` | Range (km) below which the card shows a low range warning; `0` turns it off. Converted when the range sensor reads miles. On a plug-in hybrid it is compared with the fuel plus battery range, so an empty battery alone does not warn |
 | `driving_timeout` | ❌ | `5` | Minutes the status pill says **Driving** after the mileage rises, when the car has no `moving` or speed sensor; `0` turns it off. See [Status pill](#status-pill) |
+| `freshness` | ❌ | `false` | Show when the car really measured each value, where its integration gives that date. See [Age of each value](#age-of-each-value) |
+| `freshness_max_age` | ❌ | `24` | Hours after which a value is shown as the last known one |
+| `freshness_entities` | ❌ | — | YAML only. Per value (the keys of `tiles`, and `location`): the entity holding the date of its measurement, or `entity` and `attribute` |
 | `low_tyre_pressure` | ❌ | — | Tyre pressure (bar, whatever unit the sensors use) below which the tyre tile and a chip show a warning; empty or `0` turns it off |
 | `show_plate` | ❌ | `true` | Show the licence plate (when the device name is a registration of the plate's country, or with `plate`) |
 | `plate` | ❌ | — | Registration typed by hand, for an integration that does not give it in the device name; one in the usual format of `plate_country` is written as on its plates (French `AB123CD` → `AB-123-CD`), any other is shown as typed. See [Licence plate](#licence-plate) |
@@ -726,6 +770,8 @@ To tidy up, replace `renault-` with `vehicle-` in your card types.
 The card reads the entity registry to list the entities of the chosen device, then matches each one by its translation key, then by its entity ID (English and French slugs), then by its attributes. Everything else the device exposes as a `button` becomes an action button, followed by the entities of the `buttons` option.
 
 The **brand** comes from the device's manufacturer (else from the integration). Renault's logo is bundled; the 32 other logos (also in `images/logos`, as the tiles at the top of this README) ([Simple Icons](https://simpleicons.org), CC0, and the CUPRA emblem from Wikimedia Commons) are in `vehicle-card-brands.js`, loaded only when a card shows another brand.
+
+**Age of each value** (`freshness`): each integration has its own list of the dates it exposes and of the values they cover, taken from its source code. A date from a sensor counts only for values of the same integration and device; a date in the future or that cannot be read counts as none.
 
 **Action buttons** need a second tap within 3 seconds, so a horn doesn't go off by accident.
 

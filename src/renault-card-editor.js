@@ -16,7 +16,7 @@ export function rnEnsureForm(editor) {
   editor.appendChild(editor._form);
 }
 
-export var RN_EDITOR_DEFAULTS = { profile: 'auto', range_modes: 'folded', rides: 'folded', illustration: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_logo: true, show_image: true, show_plate: true, show_chips: true, show_location: true, show_actions: true, show_data_plan: true, low_range: 100, driving_timeout: 5, expand_lease: false, show_lease_margin: true, plate_country: 'F' };
+export var RN_EDITOR_DEFAULTS = { profile: 'auto', range_modes: 'folded', rides: 'folded', illustration: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_logo: true, show_image: true, show_plate: true, show_chips: true, show_location: true, show_actions: true, show_data_plan: true, low_range: 100, driving_timeout: 5, freshness: false, freshness_max_age: 24, expand_lease: false, show_lease_margin: true, plate_country: 'F' };
 
 // The devices the editor offers: any device with a device_tracker, and the ones the card finds by itself — a sensor of a
 // supported integration, which may give no location (vag_connect reading only the EU Data Act portal). Not Tesla's:
@@ -81,6 +81,12 @@ export class RenaultCardEditor extends HTMLElement {
         type: 'grid', name: '', schema: [
           { name: 'illustration', selector: { boolean: {} } },
           { name: 'illustration_theme', selector: { select: { mode: 'dropdown', options: ['auto', 'day', 'night'].map((v) => ({ value: v, label: t(`theme_${v}`) })) } } },
+        ],
+      },
+      {
+        type: 'grid', name: '', schema: [
+          { name: 'freshness', selector: { boolean: {} } },
+          { name: 'freshness_max_age', selector: { number: { min: 1, max: 720, step: 1, mode: 'box', unit_of_measurement: 'h' } } },
         ],
       },
       {

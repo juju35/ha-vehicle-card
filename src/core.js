@@ -66,9 +66,10 @@ export class RenaultMiniCard extends RenaultCard {
     }
     var ent = r.ent, id = this._identity(r);
     var tiles = [];
-    if (this._tileOn('battery_level') && this._avail(ent.battery_level)) tiles.push(this._batteryTile(ent));
+    if (this._tileOn('battery_level') && this._shown(ent.battery_level)) tiles.push(this._batteryTile(ent));
     // The battery range of an electric or plug-in hybrid car, else the fuel range (among the tiles option's).
-    var range = ['battery_autonomy', 'fuel_autonomy'].find((role) => this._tileOn(role) && this._avail(ent[role]));
+    var ranges = ['battery_autonomy', 'fuel_autonomy'].filter((role) => this._tileOn(role));
+    var range = ranges.find((role) => this._avail(ent[role])) || ranges.find((role) => this._shown(ent[role]));
     if (range) tiles.push(this._rangeTile(ent, range, range));
     var img = id.imgSrc ? `<div class="mimg"><img src="${rnEsc(id.imgSrc)}" alt="${rnEsc(id.name)}"></div>` : '';
     var charge = this._config.show_chips !== false ? this._chargeChip(ent) : null;

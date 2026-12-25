@@ -8,6 +8,7 @@ import { rnEsc, rnIntlLang, rnMoneyFormat, rnPlural, rnRelative, rnResolveLang, 
 import { RN_DOORS, RN_KM_PER_MILE, RN_MINUTES, RN_PLAN_ROLES, RN_ROLES, RN_TYRES, rnBar, rnBrandHtml, rnBrandKey, rnDeviceEntities, rnFindDataPlan, rnFindRole, rnFindVehicle, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnResolvedReady, rnRetryPictures, rnStateless, rnTyrePos, rnVolvoPicture, rnWatchPictures } from "./entity-discovery.js";
 import { RN_BUTTON_ICONS, rnEntityIcon, rnExtraTiles, rnPlateFromName, rnPlateOption, rnPlateSvg } from "./french-licence-plate.js";
 import { RN_ERR, RN_OK, RN_WARN, rnInk, rnLeaseDates, rnLeaseStatus, rnSeverityColor } from "./lease-tracking.js";
+import { RN_FRESH_STYLE, rnFreshHtml, rnFreshSensors, rnFreshSig, rnFreshness } from "./freshness.js";
 import { RN_BIKE_ROLES, RN_BIKE_STYLE, rnBikeBody, rnBikeDrawn, rnBikeLists, rnBikeLook, rnBikeLow, rnBikeSig, rnBikeText, rnIsBike } from "./bike.js";
 import { rnBikeScene } from "./bike-scene.js";
 import { rnInDialog } from "./renault-mini-card.js";
@@ -461,7 +462,7 @@ export class RenaultCard extends HTMLElement {
         }
       }
     }
-    return { deviceId: deviceId, device: device, bike: bike, brand: rnBrandKey(hass, deviceId, device), ent: ent, plan: plan, photo: rnPhotoEntity(hass, deviceId), stateless: rnStateless(hass, regIds) };
+    return { deviceId: deviceId, device: device, bike: bike, brand: rnBrandKey(hass, deviceId, device), ent: ent, plan: plan, photo: rnPhotoEntity(hass, deviceId), stamps: c.freshness === true ? rnFreshSensors(rnRegistryEntities(hass, deviceId)) : {}, stateless: rnStateless(hass, regIds) };
   }
 
   _st(id) { return id && this._hass.states[id]; }
@@ -469,6 +470,9 @@ export class RenaultCard extends HTMLElement {
   _val(id) { var s = this._st(id); return s ? s.state : undefined; }
 
   _avail(id) { var v = this._val(id); return v !== undefined && v !== 'unavailable' && v !== 'unknown' && v !== ''; }
+
+  // With freshness, an entity without a value keeps its tile, which says so.
+  _shown(id) { return this._avail(id) || (this._config?.freshness === true && !!this._st(id)); }
 
   _num(id) {
     if (!this._avail(id)) return null;
@@ -506,6 +510,7 @@ export class RenaultCard extends HTMLElement {
     var ent = r.ent;
     // Driving after a mileage change ends with the clock.
     out.push(this._driving(ent));
+    if (this._config.freshness === true) out.push(rnFreshSig(this, r));
     if (this._config.show_location && this._st(ent.location)) {
       var lastId = this._avail(ent.location_last_activity) ? ent.location_last_activity : null;
       var last = lastId ? new Date(this._val(lastId)) : new Date(this._st(ent.location).last_updated || '');
@@ -650,9 +655,11 @@ export class RenaultCard extends HTMLElement {
     var o = this._tileOpt(extra?.key);
     if (o.name) label = String(o.name);
     if (o.icon) icon = String(o.icon);
+    var fresh = rnFreshness(this, extra?.key, id);
+    if (fresh?.level === 'off') value = '—';
     return '<div class="tile' + (extra?.warn ? ' warn' : '') + '"' + (id ? ` data-more="${rnEsc(id)}"${extra?.key ? ` data-tile="${rnEsc(extra.key)}"` : ''} role="button" tabindex="0"` : '') + '>' +
       '<div class="tile-head"><ha-icon icon="' + rnEsc(icon) + '"></ha-icon><span class="lbl">' + rnEsc(label) + '</span></div>' +
-      '<span class="val">' + rnEsc(value) + '</span>' + (extra && extra.bar != null ? this._bar(extra.bar, this._levelColor(extra.bar, extra.key)) : '') + '</div>';
+      '<span class="val">' + rnEsc(value) + '</span>' + (extra && extra.bar != null ? this._bar(extra.bar, this._levelColor(extra.bar, extra.key)) : '') + rnFreshHtml(this, fresh) + '</div>';
   }
 
   // extra_tiles: one tile per entity, after the card's own (tiles does not hide them). Its name, without the vehicle's
@@ -888,7 +895,7 @@ export class RenaultCard extends HTMLElement {
     var o = this._tileOpt('tyres');
     return '<div class="tile' + (lowTyres.length ? ' warn' : '') + `" data-more="${rnEsc(target)}" data-tile="tyres" role="button" tabindex="0">` +
       `<div class="tile-head"><ha-icon icon="${rnEsc(o.icon ? String(o.icon) : 'mdi:car-tire-alert')}"></ha-icon><span class="lbl">${rnEsc(o.name ? String(o.name) : this._t('tyres'))}${unit ? ` (${rnEsc(unit)})` : ''}</span></div>` +
-      `<span class="val tyres">${vals.join('')}</span></div>`;
+      `<span class="val tyres">${vals.join('')}</span>${rnFreshHtml(this, rnFreshness(this, 'tyres', tyres))}</div>`;
   }
 
   // "Charging · 45 min left", else "Plugged in" / "Unplugged"; null without either sensor.
@@ -983,9 +990,9 @@ export class RenaultCard extends HTMLElement {
 
     // Stat tiles
     var tiles = [];
-    if (this._tileOn('battery_level') && this._avail(ent.battery_level)) tiles.push(this._batteryTile(ent));
-    if (this._tileOn('battery_autonomy') && this._avail(ent.battery_autonomy)) tiles.push(this._rangeTile(ent, 'battery_autonomy'));
-    if (this._tileOn('fuel_autonomy') && this._avail(ent.fuel_autonomy)) tiles.push(this._rangeTile(ent, 'fuel_autonomy'));
+    if (this._tileOn('battery_level') && this._shown(ent.battery_level)) tiles.push(this._batteryTile(ent));
+    if (this._tileOn('battery_autonomy') && this._shown(ent.battery_autonomy)) tiles.push(this._rangeTile(ent, 'battery_autonomy'));
+    if (this._tileOn('fuel_autonomy') && this._shown(ent.fuel_autonomy)) tiles.push(this._rangeTile(ent, 'fuel_autonomy'));
     var tank = Number(c.fuel_tank_capacity) || 0;
     var fuel = this._num(ent.fuel_quantity);
     var fuelOn = this._tileOn('fuel');
@@ -998,13 +1005,18 @@ export class RenaultCard extends HTMLElement {
     if (fuelOn && level != null) {
       tiles.push(this._tile(ent.fuel_level, 'mdi:gas-station', this._t('fuel_level'), this._withUnit(ent.fuel_level), { key: 'fuel', bar: Math.max(0, Math.min(100, level)) }));
     }
-    if (this._tileOn('mileage') && this._avail(ent.mileage)) {
+    if (fuelOn && fuel == null && level == null) {
+      var noFuel = [ent.fuel_quantity, ent.fuel_level].find((id) => this._shown(id));
+      if (noFuel) tiles.push(this._tile(noFuel, 'mdi:gas-station', this._t(noFuel === ent.fuel_quantity ? 'fuel_quantity' : 'fuel_level'), '', { key: 'fuel' }));
+    }
+    if (this._tileOn('mileage') && this._shown(ent.mileage)) {
       tiles.push(this._tile(ent.mileage, 'mdi:counter', this._t('mileage'), this._withUnit(ent.mileage), { key: 'mileage' }));
     }
-    if (this._tileOn('outside_temperature') && this._avail(ent.outside_temperature)) {
+    if (this._tileOn('outside_temperature') && this._shown(ent.outside_temperature)) {
       tiles.push(this._tile(ent.outside_temperature, 'mdi:thermometer', this._t('outside_temperature'), this._fmtState(ent.outside_temperature), { key: 'outside_temperature' }));
     }
     if (this._tileOn('tyres') && tyres.length) tiles.push(this._tyreTile(tyres, lowTyres));
+    else if (this._tileOn('tyres') && this._shown(ent.tyres[0])) tiles.push(this._tile(ent.tyres[0], 'mdi:car-tire-alert', this._t('tyres'), '', { key: 'tyres' }));
     tiles = tiles.concat(this._extraTiles(deviceName));
 
     // Location
@@ -1018,7 +1030,8 @@ export class RenaultCard extends HTMLElement {
       locationHtml = '<div class="row" data-more="' + rnEsc(ent.location) + '" role="button" tabindex="0">' +
         '<ha-icon icon="' + (home ? 'mdi:home-map-marker' : 'mdi:map-marker') + '"></ha-icon>' +
         '<div class="row-text"><span class="lbl">' + this._t('location') + '</span><span class="val">' + rnEsc(this._fmtState(ent.location)) + '</span></div>' +
-        '<span class="when">' + rnEsc(when) + '</span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></div>';
+        (rnFreshHtml(this, rnFreshness(this, 'location', ent.location), 'when ') || '<span class="when">' + rnEsc(when) + '</span>') +
+        '<ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></div>';
     }
 
     // Actions
@@ -1388,6 +1401,7 @@ export class RenaultCard extends HTMLElement {
       // The place and "updated X ago" share the row; the time wraps rather than taking it all.
       '.row-text { flex: 1 1 auto; min-width: 0; }' +
       '.when { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; font-size: 12px; color: var(--secondary-text-color); text-align: right; }' +
+      (this._config?.freshness === true ? RN_FRESH_STYLE : '') +
       '.chev { color: var(--secondary-text-color); --mdc-icon-size: 20px; flex-shrink: 0; }' +
       '.lease-head .plan-title { white-space: nowrap; }' +
       '.lease-chev.closed { transform: rotate(-90deg); }' +
