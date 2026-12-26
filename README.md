@@ -336,7 +336,7 @@ Hold the pointer over the age for the exact date. The card only reads entities: 
 | Toyota, Subaru | Location only | `location_timestamp`, `Position timestamp` attributes of the tracker |
 | Tesla Fleet, Teslemetry, Tessie, Volvo, Škoda, MySkoda, FordPass, Nissan Leaf, e-bikes, others | None found by the card | `freshness_entities` below |
 
-`freshness_entities` (YAML only) gives your own date for a value, by its key (those of `tiles`, and `location`): an entity whose state is a date and time, or an entity and one of its attributes. It replaces the integration's. Use one that holds the time of the measurement, not of the last poll.
+`freshness_entities` (YAML only) gives your own date for a value, by its key (those of `tiles`, and `location`): an entity whose state is a date and time, or an entity and one of its attributes. It replaces the integration's. Use one that holds the time of the measurement, not of the last poll. While that entity is unavailable, the value is shown without a date, even if the attribute is still there.
 
 ```yaml
 freshness: true

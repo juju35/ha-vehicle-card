@@ -185,6 +185,13 @@ test("freshness_entities: the user's date, by state or attribute, alone", () => 
   assert.equal(age("location"), "undated: No date");
 });
 
+test("freshness_entities: an unavailable entity dates nothing, even with its attribute kept; an unknown one still does", () => {
+  const src = (state) => ({ states: { "sensor.api": { state, attributes: { time: ago(1) } } } });
+  const config = { freshness_entities: { battery_level: { entity: "sensor.api", attribute: "time" } } };
+  assert.equal(draw("renault", renault(), config, "vehicle-card", src("unavailable")).age("battery_level"), "undated: No date");
+  assert.equal(draw("renault", renault(), config, "vehicle-card", src("unknown")).age("battery_level"), "recent: 1 hour ago");
+});
+
 test("the tyres show the oldest date, and none when one has none", () => {
   const tyres = (dates) => ["front_left", "front_right", "rear_left", "rear_right"].map((p, i) => [`sensor.car_${p}`, p, "2.4", { device_class: "pressure", unit_of_measurement: "bar", ...(dates[i] ? { timestamp: dates[i] } : {}) }]);
   assert.equal(draw("mbapi2020", tyres([ago(1), ago(5), ago(2), ago(1)])).age("tyres"), "recent: 5 hours ago");

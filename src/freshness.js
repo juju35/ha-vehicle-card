@@ -96,6 +96,8 @@ export function rnFreshOne(card, r, key, id) {
   var own = card._config.freshness_entities?.[key];
   if (own) {
     var s = hass.states[typeof own === 'string' ? own : own.entity];
+    // An unavailable entity vouches for nothing, even when it still carries the attribute.
+    if (s?.state === 'unavailable') return { at: null, held };
     return { at: rnStamp(own.attribute ? s?.attributes?.[own.attribute] : s?.state, zone), held };
   }
   // A sensor of the car dates the car's own entities only, not one set in `entities` from another device.
