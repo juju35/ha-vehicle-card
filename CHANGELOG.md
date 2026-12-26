@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.17.3 - 2026-12-26
+
+### Fixes
+- Age of each value: when the entity given in `freshness_entities` is unavailable but still carries its date attribute, the value is shown without a date instead of as recent (#132).
+
 ## 3.17.2 - 2026-12-25
 
 ### Fixes
