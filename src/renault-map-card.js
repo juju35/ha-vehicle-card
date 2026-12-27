@@ -469,6 +469,8 @@ export class RenaultMapCard extends HTMLElement {
 
   _fitPill() { RenaultCard.prototype._fitPill.call(this); }
 
+  _measurePill() { RenaultCard.prototype._measurePill.call(this); }
+
   // Where the vehicles are, for the illustrated header. One vehicle: its zone in the pill (green at home,
   // the accent colour in another zone, grey away), its model below the title, its charging post in the scene.
   // Several: how many are at home in the pill (green when all of them), their names below the title.
