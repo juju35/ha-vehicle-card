@@ -90,6 +90,50 @@ No capture that serves no purpose: every file in `screenshots/` is shown in the 
   uses** (README marks them "both"); complex options (lists/objects) stay **YAML-only**,
   flagged in the README.
 
+## Vehicle features and fixes — two repos, one behavior
+**ha-vehicle-card** and **ha-vehicle-panel** show the same vehicles, and what they both draw must look and behave alike.
+Any feature or bug fix on what they share (licence plate, catalogue of cars and picture picker, map of the cars, entity discovery,
+status, range and lease figures) made in one of them is carried over to the other **in the same session, without being asked**.
+
+This section is **word for word the same in the two repos**: change it in both or in none. The same sum twice means it is (`main`):
+```sh
+for r in ha-vehicle-card ha-vehicle-panel; do
+  gh api "repos/juju35/$r/contents/CLAUDE.md" -H "Accept: application/vnd.github.raw" | awk '/^## /{p=/^## Vehicle features/} p' | md5sum
+done
+```
+
+### Where the code is
+| | ha-vehicle-card (`src/`, prefix `rn`) | ha-vehicle-panel (`src/vehicle-panel/`, prefix `vp`) |
+|---|---|---|
+| Licence plate | `french-licence-plate.js` | `plate.js` |
+| Catalogue of cars | `catalogue.js` | `catalogue.js` |
+| Picture picker | `picture-picker.js` | `picture-picker.js` |
+| Map of the cars | `renault-map-card.js` | `atlas.js` |
+| Entity discovery | `entity-discovery.js` | `discovery.js` |
+| Status, range, level | `illustrated-header.js` | `model.js` |
+| Lease | `lease-tracking.js` | `model.js`, `rich.js` |
+| Options | `renault-card-editor.js` (YAML and visual editor) | `views.js` (Settings tab), `VEHICLE_KEYS` in `const.py` |
+
+### What differs on purpose — do not "align" it
+| | Where | Why |
+|---|---|---|
+| `plate_country` takes ISO codes, any other code and `NONE` | ha-vehicle-card | written by hand in YAML; the panel has a list |
+| `plate_ev` is `true` / `false` in the card, `"1"` or nothing in the panel | both | the panel keeps its settings as text |
+| A car of the catalogue is `model` in the card (`car` still works), `car` in the panel | both | the card follows the other cards; the panel's settings are already saved |
+
+A new difference is written here in the PR that makes it; one that is not in this table is a bug.
+
+### How to carry a change over
+1. Before coding, look for the same code or the same bug in the other repo (attach or clone `juju35/<repo>` when it is missing), open PRs included.
+2. Port what makes sense there, adapted to what the repo has: same option names, defaults, drawings and wording. The code is
+   **copied, not shared** (the repos stay independent), with the repo's own prefix.
+3. A copied part brings what it relies on: every text it reads, in the 22 languages, its styles, and its tests.
+4. A defect found while porting is looked for in the original too, and fixed there.
+5. One branch and one PR per repo, each with its own version, CHANGELOG entry, tests, translations and README. The ported PR
+   refers to the original issue in full (`juju35/ha-vehicle-panel#49`), so that it is not closed by the wrong repo.
+6. Each PR says what was done in the other repo: ported (with its PR), not affected (checked), or not applicable and why.
+7. An outside contributor's PR is not asked to do the port: it is done after the merge.
+
 ## Conventions
 - Prefer YAML over UI configuration; keep configurations minimal; test iteratively.
 - Keep `ha-*` repos **independent**: no shared/factored code across repos — duplication is fine.
