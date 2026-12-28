@@ -2684,6 +2684,15 @@ test("BavarianData: a BMW plug-in hybrid's fuel, ranges, cable, charging, lock a
   assert.deepEqual([...ent.tyres], ["sensor.b_vl", "sensor.b_hr"]);
   const [other, picked] = make({ lock: "binary_sensor.my_lock" });
   assert.deepEqual({ ...other._lockState(picked) }, { id: "binary_sensor.my_lock", unlocked: true });
+  // A total set by hand wins over a fuel range found, not over one set too
+  states["sensor.b_wrong"] = { ...states["sensor.b_range"], entity_id: "sensor.b_wrong" };
+  const wrong = { ...entities, "sensor.b_wrong": { entity_id: "sensor.b_wrong", translation_key: "fuel_range", device_id: "bmw", platform: "bavariandata" } };
+  const range = (over) => {
+    const [c, e] = make(over, wrong);
+    return c._totalRange(e);
+  };
+  assert.equal(range({ total_range: "sensor.b_range" }), 615);
+  assert.equal(range({ total_range: "sensor.b_range", fuel_autonomy: "sensor.b_wrong" }), 630);
   // Electric: the total is the battery's
   const electric = Object.fromEntries(Object.entries(entities).filter(([id]) => !["sensor.b_fuel", "sensor.b_ev"].includes(id)));
   const [ev, evEnt] = make(undefined, electric);
