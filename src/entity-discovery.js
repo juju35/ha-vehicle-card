@@ -172,6 +172,8 @@ export function rnShared(ent, over) {
     if (over.lock.indexOf('binary_sensor.') === 0) { ent.lock_status = over.lock; ent.lock = undefined; }
   } else if (over?.lock_status) ent.lock_text = undefined;
   if (!ent.charging) ent.charging = ent.charging_text;
+  // A total set by hand: the fuel range found is left out, unless it is set too.
+  if (over?.total_range && !over.fuel_autonomy) ent.fuel_autonomy = undefined;
   if (ent.total_range) {
     if (ent.fuel_quantity || ent.fuel_level) ent.fuel_autonomy = ent.fuel_autonomy || ent.total_range;
     else if (!ent.fuel_autonomy) ent.battery_autonomy = ent.battery_autonomy || ent.total_range;
