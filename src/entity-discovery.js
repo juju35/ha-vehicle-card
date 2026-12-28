@@ -12,21 +12,27 @@ export function rnDc(v) { return (s) => s.attributes.device_class === v; }
 export var RN_NOT_OUTSIDE = /(coolant|engine|motor|oil|battery|batterie|cabin|inside|interior|inner|indoor|habitacle|interieur|innen|kuhl|kuehl|refroidissement|liquide|water|charger|charging|hv_|inverter|brake|tyre|tire|seat|target|set_?point|consigne)/;
 
 export var RN_ROLES = {
-  mileage: { domain: 'sensor', keys: ['mileage', 'vehicle_state_odometer', 'odometer', 'odometer_km'], id: /(mileage|kilometrage|odometer|odometer_km)$/,
+  mileage: { domain: 'sensor', keys: ['mileage', 'vehicle_state_odometer', 'odometer', 'odometer_km', 'vehicle_vehicle_travelleddistance'], id: /(mileage|kilometrage|odometer|odometer_km)$/,
     test: (s) => s.attributes.device_class === 'distance' && s.attributes.state_class === 'total_increasing' },
   fuel_autonomy: { domain: 'sensor', keys: ['fuel_autonomy', 'distance_to_empty_tank', 'fuel_driving_range', 'fuel_range', 'combustion_range_km'],
     id: /(fuel_autonomy|autonomie_en_carburant|autonomie_carburant|range_liquid|fuel_range|range_gas|driving_range_gas)$/ },
-  fuel_quantity: { domain: 'sensor', keys: ['fuel_quantity', 'fuel_amount', 'fuel_level_liters'], id: /(fuel_quantity|quantite_de_carburant)$/, test: rnDc('volume') },
-  // The fuel level in % of the tank (no volume): Stellantis, Kia / Hyundai, Toyota, VW Group, Mercedes, Subaru
-  fuel_level: { domain: 'sensor', keys: ['fuel_level', 'fuel'], id: /(fuel_level|tanklevelpercent)$/ },
+  // Any other volume, but not a counter: the fuel used since the car was built is no level
+  fuel_quantity: { domain: 'sensor', keys: ['fuel_quantity', 'fuel_amount', 'fuel_level_liters', 'vehicle_drivetrain_fuelsystem_remainingfuel'],
+    id: /(fuel_quantity|quantite_de_carburant)$/,
+    test: (s) => ['volume', 'volume_storage'].indexOf(s.attributes.device_class) >= 0 && !/^total/.test(s.attributes.state_class || '') },
+  // The fuel level in % of the tank (no volume): Stellantis, Kia / Hyundai, Toyota, VW Group, Mercedes, Subaru, BMW
+  fuel_level: { domain: 'sensor', keys: ['fuel_level', 'fuel', 'vehicle_drivetrain_fuelsystem_level'], id: /(fuel_level|tanklevelpercent)$/ },
   battery_level: { domain: 'sensor', keys: ['battery_level', 'charge_state_battery_level', 'charge_state_usable_battery_level', 'battery_charge_level',
-    'ev_battery_level', 'ev_battery_percentage', 'battery_soc', 'battery'],
+    'ev_battery_level', 'ev_battery_percentage', 'battery_soc', 'battery', 'vehicle_drivetrain_batterymanagement_header'],
     id: /(battery_level|niveau_de_batterie|niveau_de_la_batterie|state_of_charge|ev_battery_level|hvbattery_charge)$/, test: rnDc('battery') },
+  // The fuel and the battery together, when the integration does not give the fuel alone (BMW): see rnShared
+  total_range: { domain: 'sensor', keys: ['total_range', 'vehicle_drivetrain_lastremainingrange'] },
   battery_autonomy: { domain: 'sensor', keys: ['battery_autonomy', 'charge_state_battery_range', 'charge_state_est_battery_range', 'distance_to_empty_battery',
-    'ev_range', 'ev_driving_range', 'battery_range', 'electric_range_km', 'autonomy'],
+    'ev_range', 'ev_driving_range', 'battery_range', 'electric_range_km', 'autonomy', 'vehicle_drivetrain_electricengine_kombiremainingelectricrange'],
     id: /(battery_autonomy|autonomie_de_la_batterie|autonomie_batterie|range_electric|ev_range|electric_range)$/ },
   charging_remaining_time: { domain: 'sensor', keys: ['charging_remaining_time', 'charge_state_minutes_to_full_charge', 'estimated_charging_time',
-    'ev_time_to_full_charge', 'remaining_charge_time', 'ev_estimated_current_charge_duration'], id: /(charging_remaining_time|temps_de_charge_restant)$/, test: rnDc('duration') },
+    'ev_time_to_full_charge', 'remaining_charge_time', 'ev_estimated_current_charge_duration',
+    'vehicle_drivetrain_electricengine_charging_timeremaining'], id: /(charging_remaining_time|temps_de_charge_restant)$/, test: rnDc('duration') },
   // The device_class fallback skips the car's other thermometers (coolant, engine, oil, battery, cabin…):
   // a vehicle with no outside sensor shows no tile rather than the coolant's temperature (issue #99).
   outside_temperature: { domain: 'sensor', keys: ['outside_temperature', 'climate_state_outside_temp', 'outside_temp', 'exterior_temperature', 'ambient_temperature'],
@@ -34,10 +40,13 @@ export var RN_ROLES = {
     test: (s) => s.attributes.device_class === 'temperature' && !RN_NOT_OUTSIDE.test(s.entity_id) },
   location_last_activity: { domain: 'sensor', keys: ['location_last_activity'], id: /(location_last_activity|derniere_activite_de_localisation)$/ },
   location: { domain: 'device_tracker', keys: ['location', 'vehicle', 'parking_location', 'position'], test: () => true },
-  plugged_in: { domain: 'binary_sensor', keys: ['plugged_in', 'charge_state_conn_charge_cable', 'ev_is_plugged_in', 'battery_plugged', 'ev_battery_is_plugged_in'],
+  plugged_in: { domain: 'binary_sensor', keys: ['plugged_in', 'charge_state_conn_charge_cable', 'ev_is_plugged_in', 'battery_plugged', 'ev_battery_is_plugged_in', 'charging_cable'],
     id: /(plugged_in|branche)$/, test: rnDc('plug') },
   charging: { domain: 'binary_sensor', keys: ['charging', 'is_charging', 'battery_charging', 'ev_battery_is_charging', 'chargingactive'],
     id: /(_charging|en_charge)$/, test: rnDc('battery_charging') },
+  // The integrations that tell them as a text (BMW)
+  charging_text: { domain: 'sensor', keys: ['vehicle_drivetrain_electricengine_charging_status'] },
+  lock_text: { domain: 'sensor', keys: ['vehicle_cabin_door_status'] },
   lock_status: { domain: 'binary_sensor', keys: ['lock_status'], id: /(lock_status|verrouillage)$/, test: rnDc('lock') },
   // The integrations without a lock binary sensor have a lock entity: locked / unlocked
   lock: { domain: 'lock', keys: ['vehicle_state_locked', 'lock', 'door_locks', 'door_lock'], test: () => true },
@@ -56,17 +65,17 @@ export var RN_ROLES = {
 // The integrations of connected vehicles the card finds by itself (built in, then of the Marketplace). Any other
 // device with a device_tracker can be picked in the editor, its values read by their names or set in `entities`.
 export var RN_PLATFORMS = ['renault', 'tesla_fleet', 'teslemetry', 'tessie', 'volvo', 'skoda', 'subaru', 'nissan_leaf', 'stellantis_vehicles',
-  'kia_uvo', 'mbapi2020', 'toyota', 'vag_connect', 'volkswagencarnet', 'myskoda', 'uconnect', 'polestar_api', 'fordpass',
+  'kia_uvo', 'mbapi2020', 'toyota', 'vag_connect', 'volkswagencarnet', 'myskoda', 'uconnect', 'polestar_api', 'fordpass', 'bavariandata',
   // e-bikes (bike.js)
   'cowboy', 'stromer', 'specialized_turbo', 'ha_bosch_ebike', 'mysmartbike'];
 
 export var RN_TYRES = ['front_left_pressure', 'front_right_pressure', 'rear_left_pressure', 'rear_right_pressure'];
 // Position of a tyre pressure sensor (index in RN_TYRES): its translation_key, else its entity_id
 // suffix (English or French slug); -1 when neither tells.
-export var RN_TYRE_IDS = [/front_left|avant_gauche/, /front_right|avant_droit/, /rear_left|arriere_gauche/, /rear_right|arriere_droit/];
+export var RN_TYRE_IDS = [/front_left|avant_gauche|row1_wheel_left/, /front_right|avant_droit|row1_wheel_right/, /rear_left|arriere_gauche|row2_wheel_left/, /rear_right|arriere_droit|row2_wheel_right/];
 export function rnTyrePos(reg, id) {
   var k = RN_TYRES.indexOf(reg?.translation_key);
-  return k >= 0 ? k : RN_TYRE_IDS.findIndex((re) => re.test(id));
+  return k >= 0 ? k : RN_TYRE_IDS.findIndex((re) => re.test(id) || re.test(reg?.translation_key || ''));
 }
 // Bar per unit of the pressure units Home Assistant converts to (low_tyre_pressure is in bar).
 export var RN_BAR = { pa: 1e-5, hpa: 1e-3, kpa: 0.01, cbar: 0.01, mbar: 1e-3, bar: 1, psi: 0.0689476, mmhg: 0.00133322, inhg: 0.0338639, inh2o: 0.00249089 };
@@ -120,7 +129,7 @@ export var RN_LANGUAGE_FIELD = {
     },
   },
 };
-export var RN_OVERRIDABLE = ['mileage', 'fuel_autonomy', 'fuel_quantity', 'fuel_level', 'battery_level', 'battery_autonomy', 'outside_temperature', 'location'];
+export var RN_OVERRIDABLE = ['mileage', 'fuel_autonomy', 'fuel_quantity', 'fuel_level', 'battery_level', 'battery_autonomy', 'total_range', 'outside_temperature', 'location', 'plugged_in', 'lock'];
 
 // The device's visible entities from the registry, with or without a state.
 export function rnRegistryEntities(hass, deviceId) {
@@ -150,6 +159,32 @@ export function rnFindRole(hass, list, m) {
   if (!hit && m.id) hit = inDomain.find((e) => m.id.test(e.entity_id));
   if (!hit && m.test) hit = inDomain.find((e) => m.test(hass.states[e.entity_id]));
   return hit ? hit.entity_id : undefined;
+}
+
+// The entities that stand for several roles, once found (ent) or set in the options (over):
+// - the lock set by hand replaces what else tells it, and may be a binary sensor (on is unlocked);
+// - the charging state told as a text stands for the binary sensor (rnCharging reads both);
+// - the total range stands for the missing one: the battery's of a car without fuel, else the fuel's (rnFuelShare).
+export function rnShared(ent, over) {
+  if (over?.lock) {
+    ent.lock_text = undefined;
+    if (!over.lock_status) ent.lock_status = undefined;
+    if (over.lock.indexOf('binary_sensor.') === 0) { ent.lock_status = over.lock; ent.lock = undefined; }
+  } else if (over?.lock_status) ent.lock_text = undefined;
+  if (!ent.charging) ent.charging = ent.charging_text;
+  if (ent.total_range) {
+    if (ent.fuel_quantity || ent.fuel_level) ent.fuel_autonomy = ent.fuel_autonomy || ent.total_range;
+    else if (!ent.fuel_autonomy) ent.battery_autonomy = ent.battery_autonomy || ent.total_range;
+  }
+  return ent;
+}
+
+export function rnCharging(state) { return state === 'on' || state === 'chargingactive'; }
+
+// The fuel range when only the total is known: what the battery leaves of it. Null when the entity tells it itself.
+export function rnFuelShare(ent, num) {
+  var total = ent.fuel_autonomy && ent.fuel_autonomy === ent.total_range ? num(ent.total_range) : null;
+  return total == null ? null : Math.max(0, total - (num(ent.battery_autonomy) || 0));
 }
 
 // False while the vehicle or one of its resolved entities has no state yet, or once a registry

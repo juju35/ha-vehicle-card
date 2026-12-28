@@ -2645,3 +2645,48 @@ test("map card: a trackpad pinch zooms around the pointer, the plain wheel is le
   assert.deepEqual(calls, ["start", ["end", 14]]);
   ctx.setTimeout = saved;
 });
+
+test("BavarianData: a BMW plug-in hybrid's fuel, ranges, cable, charging, lock and tyres; entities set by hand", () => {
+  const list = [
+    ["sensor.b_used", "vehicle_drivetrain_fuelsystem_consumptionoverlifetime_overall_fuel", 640, { device_class: "volume", state_class: "total_increasing" }],
+    ["sensor.b_fuel", "vehicle_drivetrain_fuelsystem_level", 81, { unit_of_measurement: "%" }],
+    ["sensor.b_range", "vehicle_drivetrain_lastremainingrange", 615, { device_class: "distance", unit_of_measurement: "km" }],
+    ["sensor.b_ev", "vehicle_drivetrain_electricengine_kombiremainingelectricrange", 15, { device_class: "distance", unit_of_measurement: "km" }],
+    ["sensor.b_soc", "vehicle_drivetrain_batterymanagement_header", 22, { device_class: "battery", unit_of_measurement: "%" }],
+    ["sensor.b_doors", "vehicle_cabin_door_status", "secured", {}],
+    ["sensor.b_charging", "vehicle_drivetrain_electricengine_charging_status", "chargingactive", {}],
+    ["binary_sensor.b_trunk", "vehicle_body_trunk_islocked", "on", { device_class: "lock" }],
+    ["binary_sensor.b_cable", "charging_cable", "on", { device_class: "plug" }],
+    ["sensor.b_hr", "vehicle_chassis_axle_row2_wheel_right_tire_pressure", 240, { device_class: "pressure" }],
+    ["sensor.b_vl", "vehicle_chassis_axle_row1_wheel_left_tire_pressure", 230, { device_class: "pressure" }],
+    ["sensor.b_vl_soll", "vehicle_chassis_axle_row1_wheel_left_tire_pressuretarget", 250, { device_class: "pressure" }],
+    ["device_tracker.b", "car", "home", { latitude: 48, longitude: 11 }],
+  ];
+  const states = Object.fromEntries(list.map(([entity_id, , state, attributes]) => [entity_id, { entity_id, state: String(state), attributes }]));
+  states["binary_sensor.my_lock"] = { entity_id: "binary_sensor.my_lock", state: "on", attributes: { device_class: "lock" } };
+  const entities = Object.fromEntries(list.map(([entity_id, translation_key]) => [entity_id, { entity_id, translation_key, device_id: "bmw", platform: "bavariandata" }]));
+  const make = (over, ents = entities) => {
+    const card = Object.create(RenaultCard.prototype);
+    card._config = { entities: over };
+    card._hass = { states, entities: ents, devices: { bmw: { id: "bmw", name: "BMW 530e", manufacturer: "BMW" } }, language: "en" };
+    return [card, card._resolve().ent];
+  };
+  assert.deepEqual([...ctx.rnVehicles({ states, entities })], ["bmw"]);
+  const [card, ent] = make();
+  assert.equal(ent.fuel_quantity, undefined, "the fuel used is no level");
+  assert.equal(ent.fuel_level, "sensor.b_fuel");
+  assert.equal(ent.battery_level, "sensor.b_soc");
+  assert.equal(card._totalRange(ent), 615, "the battery's range is not counted twice");
+  assert.match(card._rangeTile(ent, "fuel_autonomy"), /600 km/);
+  assert.equal(ctx.rnCharging(card._val(ent.charging)), true);
+  assert.equal(ent.plugged_in, "binary_sensor.b_cable");
+  assert.deepEqual({ ...card._lockState(ent) }, { id: "sensor.b_doors", unlocked: false });
+  assert.deepEqual([...ent.tyres], ["sensor.b_vl", "sensor.b_hr"]);
+  const [other, picked] = make({ lock: "binary_sensor.my_lock" });
+  assert.deepEqual({ ...other._lockState(picked) }, { id: "binary_sensor.my_lock", unlocked: true });
+  // Electric: the total is the battery's
+  const electric = Object.fromEntries(Object.entries(entities).filter(([id]) => !["sensor.b_fuel", "sensor.b_ev"].includes(id)));
+  const [ev, evEnt] = make(undefined, electric);
+  assert.equal(evEnt.fuel_autonomy, undefined);
+  assert.equal(ev._totalRange(evEnt), 615);
+});

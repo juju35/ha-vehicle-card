@@ -6,7 +6,7 @@
 import { RN_ORANGE_LOGO, RN_ORANGE_URL, RN_RENAULT_LOGO } from "./card-picker.js";
 import { rnEsc, rnIntlLang, rnMoneyFormat, rnPlural, rnRelative, rnResolveLang, rnT } from "./i18n-helpers.js";
 import { RN_BLANK, rnCarId, rnChosenPicture } from "./catalogue.js";
-import { RN_DOORS, RN_KM_PER_MILE, RN_MINUTES, RN_PLAN_ROLES, RN_ROLES, RN_TYRES, rnBar, rnBrandHtml, rnBrandKey, rnDeviceEntities, rnFindDataPlan, rnFindRole, rnFindVehicle, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnResolvedReady, rnRetryPictures, rnStateless, rnTyrePos, rnVolvoPicture, rnWatchPictures } from "./entity-discovery.js";
+import { RN_DOORS, RN_KM_PER_MILE, RN_MINUTES, RN_PLAN_ROLES, RN_ROLES, RN_TYRES, rnBar, rnBrandHtml, rnBrandKey, rnCharging, rnDeviceEntities, rnFindDataPlan, rnFindRole, rnFindVehicle, rnFuelShare, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnResolvedReady, rnRetryPictures, rnShared, rnStateless, rnTyrePos, rnVolvoPicture, rnWatchPictures } from "./entity-discovery.js";
 import { RN_BUTTON_ICONS, rnEntityIcon, rnExtraTiles, rnPlateFromName, rnPlateOption, rnPlateSvg } from "./french-licence-plate.js";
 import { RN_ERR, RN_OK, RN_WARN, rnInk, rnLeaseDates, rnLeaseStatus, rnSeverityColor } from "./lease-tracking.js";
 import { RN_FRESH_STYLE, rnFreshHtml, rnFreshSensors, rnFreshSig, rnFreshness } from "./freshness.js";
@@ -444,8 +444,12 @@ export class RenaultCard extends HTMLElement {
     Object.keys(roles).forEach((role) => {
       ent[role] = over[role] || rnFindRole(hass, list, roles[role]);
     });
+    rnShared(ent, over);
     var byKey = (keys, dc) => list.filter((e) => keys.indexOf(e.translation_key) >= 0 || (dc && hass.states[e.entity_id].attributes.device_class === dc && e.entity_id.indexOf(dc === 'pressure' ? 'sensor.' : 'binary_sensor.') === 0)).map((e) => e.entity_id);
-    ent.tyres = byKey(RN_TYRES, 'pressure').map((id) => ({ id: id, pos: rnTyrePos(hass.entities?.[id], id) }))
+    ent.tyres = byKey(RN_TYRES, 'pressure')
+      // The pressures advised (BMW) are not measured.
+      .filter((id) => !/target/.test(hass.entities?.[id]?.translation_key || ''))
+      .map((id) => ({ id: id, pos: rnTyrePos(hass.entities?.[id], id) }))
       .sort((a, b) => (a.pos < 0 ? 9 : a.pos) - (b.pos < 0 ? 9 : b.pos)).map((t) => t.id);
     ent.doors = byKey(RN_DOORS, 'door');
     ent.buttons = list.filter((e) => e.entity_id.indexOf('button.') === 0).map((e) => e.entity_id);
@@ -739,9 +743,10 @@ export class RenaultCard extends HTMLElement {
 
   _illustrated() { return this._config?.illustration !== false; }
 
-  // The lock: Renault's binary sensor (on = unlocked), the lock entity of the other integrations, else a bike's flag
+  // The lock: the text of the doors, Renault's binary sensor (on = unlocked), the lock entity of the other integrations, else a bike's flag
   // (on = locked). Null without any.
   _lockState(ent) {
+    if (/^(locked|secured|unlocked|selectivelocked)$/.test(this._val(ent.lock_text))) return { id: ent.lock_text, unlocked: /unlocked|selective/.test(this._val(ent.lock_text)) };
     if (this._avail(ent.lock_status)) return { id: ent.lock_status, unlocked: this._val(ent.lock_status) === 'on' };
     if (this._avail(ent.lock) && /^(locked|unlocked)$/.test(this._val(ent.lock))) return { id: ent.lock, unlocked: this._val(ent.lock) === 'unlocked' };
     if (this._avail(ent.lock_flag)) return { id: ent.lock_flag, unlocked: this._val(ent.lock_flag) === 'off' };
@@ -759,7 +764,7 @@ export class RenaultCard extends HTMLElement {
     var lockId = lock?.id;
     var unlocked = lock?.unlocked;
     var doors = ent.doors.some((id) => this._val(id) === 'on');
-    var charging = this._val(ent.charging) === 'on';
+    var charging = rnCharging(this._val(ent.charging));
     var offline = this._val(ent.cellular) === 'off' && this._val(ent.wifi) !== 'on';
     var lowRange = this._lowRange(ent);
     var hvac = this._val(ent.hvac_status) === 'on';
@@ -871,7 +876,7 @@ export class RenaultCard extends HTMLElement {
   // The car's whole range: fuel plus battery for a plug-in hybrid, the battery range of an electric
   // car, the fuel range of a petrol one; null without either.
   _totalRange(ent) {
-    var fuel = this._num(ent.fuel_autonomy), battery = this._num(ent.battery_autonomy);
+    var fuel = rnFuelShare(ent, (id) => this._num(id)) ?? this._num(ent.fuel_autonomy), battery = this._num(ent.battery_autonomy);
     if (fuel == null) return battery;
     return fuel + (battery || 0);
   }
@@ -892,7 +897,9 @@ export class RenaultCard extends HTMLElement {
   // only range tile), else on the fuel range when there is one, else on the battery range.
   _rangeTile(ent, role, warnRole) {
     var main = warnRole || (this._num(ent.fuel_autonomy) != null ? 'fuel_autonomy' : 'battery_autonomy');
-    return this._tile(ent[role], 'mdi:map-marker-distance', this._t(role), this._withUnit(ent[role]), { key: role, warn: role === main && this._lowRange(ent) });
+    var share = role === 'fuel_autonomy' ? rnFuelShare(ent, (id) => this._num(id)) : null;
+    var text = share == null ? this._withUnit(ent[role]) : `${this._fmtNum(share)} ${this._st(ent[role]).attributes.unit_of_measurement || 'km'}`;
+    return this._tile(ent[role], 'mdi:map-marker-distance', this._t(role), text, { key: role, warn: role === main && this._lowRange(ent) });
   }
 
   // Remaining charging time in minutes, from the sensor's unit (s, min, h or d); null when unknown.
@@ -983,7 +990,7 @@ export class RenaultCard extends HTMLElement {
   }
 
   _chargeChip(ent) {
-    if (this._val(ent.charging) === 'on') {
+    if (rnCharging(this._val(ent.charging))) {
       var left = this._chargeMinutes(ent.charging_remaining_time);
       return '<span class="chip ok" data-more="' + rnEsc(ent.charging) + '" role="button" tabindex="0"><ha-icon icon="mdi:battery-charging"></ha-icon>' +
         (left ? this._t('charging_left', { t: this._duration(left) }) : this._t('charging')) + '</span>';

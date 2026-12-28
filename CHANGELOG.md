@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.21.0 - 2026-12-29
+
+### Features
+- **BMW and MINI**: the vehicles of BavarianData are found by themselves, with their fuel level, ranges, battery, charging cable, charging state, door lock and tyre pressures (juju35/ha-vehicle-panel#48). The range of a plug-in hybrid counts the fuel once when the car only gives its total range.
+- `entities` also takes `total_range`, `plugged_in` and `lock`, in the visual editor too.
+
+### Fixes
+- A counter of the fuel used since the car was built is no longer taken for the fuel in the tank.
+
 ## 3.20.0 - 2026-12-28
 
 ### Features

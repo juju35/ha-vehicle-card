@@ -87,7 +87,8 @@ export class RenaultCardEditor extends HTMLElement {
   _sections() {
     var t = (k) => rnT(this._lang(), k);
     var domains = { mileage: 'sensor', fuel_autonomy: 'sensor', fuel_quantity: 'sensor', battery_level: 'sensor',
-      battery_autonomy: 'sensor', outside_temperature: 'sensor', location: 'device_tracker' };
+      battery_autonomy: 'sensor', total_range: 'sensor', outside_temperature: 'sensor', location: 'device_tracker',
+      plugged_in: 'binary_sensor', lock: ['lock', 'binary_sensor'] };
     return [
       this._section(t('sec_display'), 'mdi:palette-outline', [
         {
