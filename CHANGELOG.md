@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.18.1 - 2026-12-28
+
+### Fixes
+- A car of the catalogue no longer moves the page: its place is kept while the drawing loads, and the integration's picture stays shown, without blinking, while an unreachable jsDelivr is asked again.
+- Without internet access, a car in its own paint falls back to the integration's picture too, as another paint did.
+- The card is drawn again once when its drawing arrives, instead of once per state received meanwhile.
+- Visual editor: the car picked stays in sight, "Close" works at the first click after an address is typed, the car's name replaces its id until the catalogue is loaded. The catalogue is no longer drawn again for each brand logo, nor the entity registry read at every state.
+
 ## 3.18.0 - 2026-12-28
 
 ### Features

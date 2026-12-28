@@ -253,11 +253,17 @@ export class RenaultCardEditor extends HTMLElement {
   }
 
   _setupPicker() {
-    var c = this._config, id = c.device_id || (c.entity && this._hass.entities?.[c.entity]?.device_id) || rnVehicles(this._hass)[0];
-    var device = this._hass.devices?.[id];
-    var auto = rnPhotoUrl(this._hass, rnPhotoEntity(this._hass, id)) || (this._hass.entities && Object.values(this._hass.entities).some((e) => e.device_id === id && e.platform === 'volvo') ? rnVolvoPicture(this._hass, device, () => this._setupPicker()) : null);
-    this._picker.hass = this._hass;
-    this._picker.setup?.({ lang: this._lang(), device, auto, name: c.name || device?.name_by_user || device?.name, value: rnPictureOf(c) });
+    var c = this._config, hass = this._hass, found = this._found;
+    // The registry is walked again only when it changes, not at every state.
+    if (found?.entities !== hass.entities || found.device_id !== c.device_id || found.entity !== c.entity) {
+      var id = c.device_id || (c.entity && hass.entities?.[c.entity]?.device_id) || rnVehicles(hass)[0];
+      found = this._found = { entities: hass.entities, device_id: c.device_id, entity: c.entity, id, photo: rnPhotoEntity(hass, id),
+        volvo: Object.values(hass.entities || {}).some((e) => e.device_id === id && e.platform === 'volvo') };
+    }
+    this._again = this._again || (() => this._setupPicker());
+    var device = hass.devices?.[found.id];
+    this._picker.hass = hass;
+    this._picker.setup?.({ lang: this._lang(), device, auto: rnPhotoUrl(hass, found.photo) || (found.volvo ? rnVolvoPicture(hass, device, this._again) : null), name: c.name || device?.name_by_user || device?.name, value: rnPictureOf(c) });
   }
 
   _send(value) {

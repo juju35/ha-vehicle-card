@@ -4,6 +4,8 @@
 import { RN_PICTURE_RETRY } from "./entity-discovery.js";
 
 export var RN_CATALOGUE = 'https://cdn.jsdelivr.net/gh/juju35/vehicle-images@1/';
+// An empty picture, in the place of a drawing that loads.
+export var RN_BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 export var RN_CATALOGUE_REQUEST = 'https://github.com/juju35/vehicle-images/issues/new?template=model_request.yml';
 
 // The lights and shades of a drawing, as tones of its paint: a * channel + b (README of vehicle-images).
@@ -34,29 +36,67 @@ export function rnCarFile(car) {
   return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(String(car ?? '')) ? `${RN_CATALOGUE}cars/${car}.svg` : null;
 }
 
-// The picture of a car of the catalogue: its address, null while the drawing loads (done() is called once it is there or
-// has failed), or undefined when there is none, so that the card falls back to the integration's picture.
+// The picture of a car of the catalogue: its address, null while the drawing loads for the first time (done() is called
+// once it is there or has failed), or undefined when there is none, so that the card falls back to the integration's
+// picture. done must be the same function at every call of a card: it is kept once.
 export var rnCarPictures = {};
 export function rnCarPicture(car, paint, done) {
   var file = car ? rnCarFile(car) : null, hex = rnPaint(paint);
   if (!file) return undefined;
-  // In its own paint, the browser loads the file itself.
-  if (!hex) return file;
-  var key = `${car}/${hex}`, hit = rnCarPictures[key];
+  var key = `${car}/${hex || ''}`, hit = rnCarPictures[key];
   if (hit?.url) return hit.url;
-  if (hit?.waiters) {
-    if (done) hit.waiters.add(done);
-    return null;
+  if (!hit) {
+    // In its own paint, the browser loads the file itself (rnCarFailed is told when it cannot).
+    if (!hex) return file;
+    hit = rnCarPictures[key] = { waiters: new Set(), fails: 0 };
+    rnAskCar(key, file, hex);
   }
-  // Failed: asked again by a later drawing of the card, after 2 s, then less and less often.
-  if (hit && Date.now() < hit.retryAt) return undefined;
-  var fails = hit?.fails || 0, waiters = new Set(done ? [done] : []);
-  rnCarPictures[key] = { waiters, fails };
-  fetch(file).then((res) => (res.ok ? res.text() : Promise.reject(new Error(`HTTP ${res.status}`))))
-    .then((svg) => { rnCarPictures[key] = { url: URL.createObjectURL(new Blob([rnRepaint(svg, hex)], { type: 'image/svg+xml' })) }; })
-    .catch(() => { rnCarPictures[key] = { fails: fails + 1, retryAt: Date.now() + RN_PICTURE_RETRY[Math.min(fails, RN_PICTURE_RETRY.length - 1)] * 1000 }; })
-    .then(() => { waiters.forEach((fn) => { fn(); }); });
-  return null;
+  if (done) hit.waiters.add(done);
+  // Failed once: the picture shown instead stays until the drawing is really there.
+  return hit.fails ? undefined : null;
+}
+
+// Failed: asked again after 2 s, then less and less often.
+function rnAskCar(key, file, hex) {
+  var hit = rnCarPictures[key];
+  var load = hex
+    ? fetch(file).then((res) => (res.ok ? res.text() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((svg) => URL.createObjectURL(new Blob([rnRepaint(svg, hex)], { type: 'image/svg+xml' })))
+    : new Promise((resolve, reject) => {
+      var img = new Image();
+      img.onload = () => resolve(file);
+      img.onerror = reject;
+      img.src = file;
+    });
+  load.then((url) => {
+    rnCarPictures[key] = { url };
+    hit.waiters.forEach((fn) => { fn(); });
+  }, () => {
+    rnCarRetry(key, file, hex);
+    if (hit.fails === 1) hit.waiters.forEach((fn) => { fn(); });
+  });
+}
+function rnCarRetry(key, file, hex) {
+  var hit = rnCarPictures[key];
+  setTimeout(() => rnAskCar(key, file, hex), RN_PICTURE_RETRY[Math.min(hit.fails, RN_PICTURE_RETRY.length - 1)] * 1000);
+  hit.fails += 1;
+}
+
+// A picture of the page did not load: true when it is a drawing of the catalogue in its own paint, which is then asked
+// again here while the card (done) shows its integration's picture.
+export function rnCarFailed(url, done) {
+  var car = String(url).startsWith(`${RN_CATALOGUE}cars/`) ? url.slice(RN_CATALOGUE.length + 5, -4) : null;
+  if (!car) return false;
+  var key = `${car}/`;
+  if (!rnCarPictures[key]?.waiters) {
+    rnCarPictures[key] = { waiters: new Set(), fails: 0 };
+    rnCarRetry(key, url, null);
+  }
+  if (!rnCarPictures[key].waiters.has(done)) {
+    rnCarPictures[key].waiters.add(done);
+    done();
+  }
+  return true;
 }
 
 // Picture chosen for a vehicle: an address (image), else a car of the catalogue (car, paint). undefined: none chosen.
@@ -81,6 +121,11 @@ export function rnCatalogue() {
 
 export function rnFold(s) {
   return String(s ?? '').normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+// "renault-espace" → "Renault Espace", until the catalogue is there with the real names.
+export function rnCarLabel(id) {
+  return String(id).split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 }
 
 // The car the device looks like (its manufacturer and model): only a suggestion, put first in the catalogue.

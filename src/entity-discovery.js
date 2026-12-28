@@ -2,6 +2,7 @@
 // Each role is matched by the entity registry translation_key first (those of every supported integration: the
 // keys do not clash from one to the other), then the entity_id suffix (English and French slugs, and the names of
 // the integrations without translation keys), then attributes.
+import { rnCarFailed } from "./catalogue.js";
 import { rnEsc } from "./i18n-helpers.js";
 import { rnLoadScript } from "./renault-map-card.js";
 
@@ -296,7 +297,7 @@ export function rnVolvoPicture(hass, device, done) {
   var hit = rnVolvoPictures[entry];
   if (hit) {
     if (hit.url !== undefined) return hit.url;
-    hit.waiters.push(done);
+    if (hit.waiters.indexOf(done) < 0) hit.waiters.push(done);
     return null;
   }
   rnVolvoPictures[entry] = { waiters: [done] };
@@ -348,7 +349,7 @@ export function rnWatchPictures(card, root) {
   // These events do not bubble: caught on the way down.
   root.addEventListener('error', (ev) => {
     var el = ev.target;
-    if (!isPicture(el)) return;
+    if (!isPicture(el) || rnCarFailed(el.getAttribute(el.localName === 'image' ? 'href' : 'src'), card._redraw)) return;
     var n = el._rnFails || 0;
     el._rnFails = n + 1;
     clearTimeout(el._rnRetry);
