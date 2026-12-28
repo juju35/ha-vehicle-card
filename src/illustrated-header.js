@@ -5,7 +5,7 @@
 // alone (a light theme keeps the day picture after sunset).
 import { RN_ORANGE_LOGO, RN_ORANGE_URL, RN_RENAULT_LOGO } from "./card-picker.js";
 import { rnEsc, rnIntlLang, rnMoneyFormat, rnPlural, rnRelative, rnResolveLang, rnT } from "./i18n-helpers.js";
-import { rnChosenPicture } from "./catalogue.js";
+import { RN_BLANK, rnChosenPicture } from "./catalogue.js";
 import { RN_DOORS, RN_KM_PER_MILE, RN_MINUTES, RN_PLAN_ROLES, RN_ROLES, RN_TYRES, rnBar, rnBrandHtml, rnBrandKey, rnDeviceEntities, rnFindDataPlan, rnFindRole, rnFindVehicle, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnResolvedReady, rnRetryPictures, rnStateless, rnTyrePos, rnVolvoPicture, rnWatchPictures } from "./entity-discovery.js";
 import { RN_BUTTON_ICONS, rnEntityIcon, rnExtraTiles, rnPlateFromName, rnPlateOption, rnPlateSvg } from "./french-licence-plate.js";
 import { RN_ERR, RN_OK, RN_WARN, rnInk, rnLeaseDates, rnLeaseStatus, rnSeverityColor } from "./lease-tracking.js";
@@ -283,6 +283,8 @@ export class RenaultCard extends HTMLElement {
       show_lease_margin: true, illustration: true, illustration_theme: 'auto',
     }, config);
     if (!this._uid) this._uid = rnUid();
+    // The same function every time: a drawing that is awaited draws the card again once.
+    this._redraw = this._redraw || (() => { this._sig = null; this._update(); });
     if (!this.shadowRoot) {
       this.attachShadow({ mode: 'open' });
       rnWatchPictures(this, this.shadowRoot);
@@ -844,16 +846,22 @@ export class RenaultCard extends HTMLElement {
       name: c.name || deviceName || this._t('vehicle'),
       model: rnModelLabel(this._hass, r.deviceId, dev),
       imgSrc: c.show_image ? this._picture(r, dev) : null,
+      drawn: !!(c.show_image && c.car && !c.image),
     };
   }
 
   // The picture chosen in the options (an address, or a car of the catalogue), else the integration's. Nothing while the
   // chosen drawing loads.
   _picture(r, dev) {
-    var redraw = () => { this._sig = null; this._update(); };
-    var chosen = rnChosenPicture(this._config, redraw);
+    var chosen = rnChosenPicture(this._config, this._redraw);
     if (chosen !== undefined) return chosen;
-    return rnPhotoUrl(this._hass, r.photo) || (r.brand === 'volvo' ? rnVolvoPicture(this._hass, dev, redraw) : null);
+    return rnPhotoUrl(this._hass, r.photo) || (r.brand === 'volvo' ? rnVolvoPicture(this._hass, dev, this._redraw) : null);
+  }
+
+  // The place of the car's picture. A drawing of the catalogue always has the same one, empty while it loads: the card
+  // keeps its height, and the page does not move.
+  _bodyPicture(id) {
+    return id.imgSrc || (id.drawn && this._picture(this._r, null) === null ? RN_BLANK : null);
   }
 
   _batteryTile(ent) {
@@ -992,7 +1000,7 @@ export class RenaultCard extends HTMLElement {
       return;
     }
     var id = this._identity(r);
-    var deviceName = id.deviceName, name = id.name, model = id.model, imgSrc = id.imgSrc;
+    var deviceName = id.deviceName, name = id.name, model = id.model, imgSrc = id.imgSrc, picture = this._bodyPicture(id);
     // plate: typed by hand when the integration does not give it in the device name.
     var plate = !c.show_plate ? null : c.plate ? rnPlateOption(c.plate, c.plate_country) : dev ? rnPlateFromName(dev.name, c.plate_country) : null;
 
@@ -1000,7 +1008,7 @@ export class RenaultCard extends HTMLElement {
     var bodyPlate = this._illustrated() && plate ? rnPlateSvg(plate, c.plate_department, c.plate_country) : '';
     var header = this._header(name, model, bodyPlate ? null : plate, imgSrc, imgSrc);
     var imgH = Number(c.image_height) || 0;
-    var image = imgSrc ? `<div class="image${bodyPlate ? ' with-plate' : ''}">${bodyPlate}<img src="${rnEsc(imgSrc)}" alt="${rnEsc(name)}"${imgH > 0 ? ` style="max-height:${imgH}px"` : ''}></div>`
+    var image = picture ? `<div class="image${id.drawn ? ' drawn' : ''}${bodyPlate ? ' with-plate' : ''}">${bodyPlate}<img src="${rnEsc(picture)}" alt="${rnEsc(name)}"${imgH > 0 ? ` style="max-height:${imgH}px"` : ''}></div>`
       : bodyPlate ? `<div class="plate-row">${bodyPlate}</div>`
       : r.bike && c.show_image ? rnBikeDrawn(this, ent, rnIsNight(this._hass, c), name) : '';
 
@@ -1386,6 +1394,7 @@ export class RenaultCard extends HTMLElement {
       '.plate-row .plate, .image.with-plate .plate { height: 30px; }' +
       RN_PILL_STYLE + (this._illustrated() ? RN_SCENE_STYLE : '') + (this._r?.bike ? RN_BIKE_STYLE : '') +
       '.image img { max-width: 100%; max-height: 150px; object-fit: contain; }' +
+      '.drawn img { width: 100%; aspect-ratio: 5 / 2; object-position: 50% 100%; }' +
       '.chips { display: flex; flex-wrap: wrap; gap: 6px; }' +
       '.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; padding: 1px 8px 1px 5px; border-radius: 12px;' +
         ' background: var(--secondary-background-color, rgba(128,128,128,0.12)); color: var(--secondary-text-color); }' +

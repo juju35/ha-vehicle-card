@@ -71,7 +71,8 @@ export class RenaultMiniCard extends RenaultCard {
     var ranges = ['battery_autonomy', 'fuel_autonomy'].filter((role) => this._tileOn(role));
     var range = ranges.find((role) => this._avail(ent[role])) || ranges.find((role) => this._shown(ent[role]));
     if (range) tiles.push(this._rangeTile(ent, range, range));
-    var img = id.imgSrc ? `<div class="mimg"><img src="${rnEsc(id.imgSrc)}" alt="${rnEsc(id.name)}"></div>` : '';
+    var picture = this._bodyPicture(id);
+    var img = picture ? `<div class="mimg${id.drawn ? ' drawn' : ''}"><img src="${rnEsc(picture)}" alt="${rnEsc(id.name)}"></div>` : '';
     var charge = this._config.show_chips !== false ? this._chargeChip(ent) : null;
     // No picture in the header: the logo, or the car icon, keeps the header's 40 px icon.
     this._setHtml(this._styles() + '<ha-card class="mini">' + this._header(id.name, id.model, null, null, id.imgSrc) +

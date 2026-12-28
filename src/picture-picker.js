@@ -8,7 +8,8 @@
 import { pickerDefine } from "./card-picker.js";
 import { rnBrandHtml, rnBrandKey } from "./entity-discovery.js";
 import { rnEsc, rnT } from "./i18n-helpers.js";
-import { RN_CATALOGUE, RN_CATALOGUE_REQUEST, rnCarFile, rnCarPicture, rnCatalogue, rnFold, rnPaint, rnSuggestCar } from "./catalogue.js";
+import { rnMorph } from "./illustrated-header.js";
+import { RN_CATALOGUE, RN_CATALOGUE_REQUEST, rnCarFailed, rnCarFile, rnCarLabel, rnCarPicture, rnCatalogue, rnFold, rnPaint, rnSuggestCar } from "./catalogue.js";
 
 export var RN_PICKER_PAGE = 24;
 export var RN_PICKER_STYLE = `
@@ -63,6 +64,9 @@ export class RnPicturePicker extends HTMLElement {
     this._shown = RN_PICKER_PAGE;
     this._query = '';
     this._note = '';
+    this._redraw = () => this._render();
+    // The logos come one by one: drawn together.
+    this._soon = () => { cancelAnimationFrame(this._frame); this._frame = requestAnimationFrame(this._redraw); };
   }
 
   set hass(hass) { this._hass = hass; }
@@ -81,6 +85,7 @@ export class RnPicturePicker extends HTMLElement {
       this._deviceId = o.device?.id;
       this._tab = null;
       this._brand = null;
+      this._first = null;
       this._query = '';
     }
     this._render();
@@ -118,29 +123,38 @@ export class RnPicturePicker extends HTMLElement {
       this.shadowRoot.addEventListener('click', (ev) => this._click(ev));
       this.shadowRoot.addEventListener('input', (ev) => this._input(ev));
       this.shadowRoot.addEventListener('change', (ev) => this._change(ev));
-      this.shadowRoot.addEventListener('error', (ev) => { if (ev.target.closest?.('.shot')) ev.target.hidden = true; }, true);
+      this.shadowRoot.addEventListener('error', (ev) => {
+        var url = ev.target.closest?.('.shot') && ev.target.getAttribute('src');
+        if (!url || rnCarFailed(url, this._redraw)) return;
+        this._failed = url;
+        this._render();
+      }, true);
     }
-    // The choices are drawn again as a whole: what the user was on is kept.
-    var root = this.shadowRoot, active = root.activeElement, at = active?.dataset?.focus, caret = active?.selectionStart;
-    var scroll = ['.brands', '.grid', '.row'].map((s) => { var el = root.querySelector(s); return [s, el?.scrollLeft, el?.scrollTop]; });
-    root.querySelector('.head').innerHTML = this._headHtml();
-    root.querySelector('.body').innerHTML = this._open ? this._bodyHtml() : '';
+    // Changed in place: a button being pressed, the scrolling of the lists and what is typed stay.
+    var root = this.shadowRoot, active = root.activeElement, at = active?.dataset?.focus;
+    rnMorph(root.querySelector('.head'), this._headHtml());
+    rnMorph(root.querySelector('.body'), this._open ? this._bodyHtml() : '');
     root.querySelector('.body').hidden = !this._open;
-    scroll.forEach(([s, left, top]) => { var el = root.querySelector(s); if (el) { el.scrollLeft = left || 0; el.scrollTop = top || 0; } });
-    var back = at && [...root.querySelectorAll('[data-focus]')].find((el) => el.dataset.focus === at);
-    if (back) {
-      back.focus({ preventScroll: true });
-      if (caret != null && back.type === 'search') back.setSelectionRange(caret, caret);
-    }
+    root.querySelectorAll('input[value]').forEach((el) => {
+      if (el.value !== el.getAttribute('value') && (el !== root.activeElement || el.type !== 'text')) el.value = el.getAttribute('value');
+    });
+    // The focused button is at another place, or gone.
+    if (at && root.activeElement?.dataset?.focus !== at) [...root.querySelectorAll('[data-focus]')].find((el) => el.dataset.focus === at)?.focus({ preventScroll: true });
+  }
+
+  // Another list: from its start.
+  _toStart() {
+    var grid = this.shadowRoot.querySelector('.grid');
+    if (grid) grid.scrollTop = 0;
   }
 
   _headHtml() {
     var source = this._source(), car = this._carOf(), hex = rnPaint(this._value.paint);
-    var url = source === 'own' ? this._value.image : source === 'catalogue' ? rnCarPicture(this._value.car, this._value.paint, () => this._render()) : this._auto;
+    var url = source === 'own' ? this._value.image : source === 'catalogue' ? rnCarPicture(this._value.car, this._value.paint, this._redraw) : this._auto;
     var paint = car && (car.colors.find((c) => c[1] === (hex || car.paint))?.[0] || `#${hex}`);
     var sub = source === 'own' ? this._t('pic_own') : source === 'auto' ? this._t(this._auto ? 'pic_from_auto' : 'pic_none')
-      : car ? `${car.brand} ${car.model} · ${paint}` : this._value.car;
-    return `<div class="shot">${url ? `<img src="${rnEsc(url)}" alt="">` : '<ha-icon icon="mdi:car"></ha-icon>'}</div>` +
+      : car ? `${car.brand} ${car.model} · ${paint}` : rnCarLabel(this._value.car);
+    return `<div class="shot">${url && url !== this._failed ? `<img src="${rnEsc(url)}" alt="">` : '<ha-icon icon="mdi:car"></ha-icon>'}</div>` +
       `<div class="who"><b>${rnEsc(this._name || this._t('ed_show_image'))}</b><span>${rnEsc(sub)}</span></div>` +
       `<div class="acts"><button class="btn" data-act="open" data-focus="open" aria-expanded="${this._open}">${rnEsc(this._t(this._open ? 'pic_close' : 'pic_change'))}</button>` +
       (source === 'auto' ? '' : `<button class="btn quiet" data-act="reset" data-focus="reset">${rnEsc(this._t('pic_reset'))}</button>`) + '</div>';
@@ -176,12 +190,12 @@ export class RnPicturePicker extends HTMLElement {
     if (this._brand == null) this._brand = chosen?.brand || hint.brand;
     var q = rnFold(this._query), brand = this._brand;
     var found = this._cars.filter((c) => (q ? c.key.includes(q) : !brand || c.brand === brand));
-    // The chosen car, else the one that looks like the device, comes first.
-    var first = chosen || hint.car;
+    // The car chosen before, else the one that looks like the device, comes first; one picked now stays where it is.
+    var first = this._first = this._first || chosen || hint.car;
     if (!q && first && found.includes(first)) found = [first].concat(found.filter((c) => c !== first));
     var brands = [...new Set(this._cars.map((c) => c.brand))];
     if (hint.brand) brands = [hint.brand].concat(brands.filter((b) => b !== hint.brand));
-    var chip = (name) => `<button data-brand="${rnEsc(name)}" data-focus="brand-${rnEsc(name)}" aria-pressed="${!q && brand === name}">${(name && rnBrandHtml(this._logo(name), () => this._render())) || ''}${rnEsc(name || this._t('pic_all'))}</button>`;
+    var chip = (name) => `<button data-brand="${rnEsc(name)}" data-focus="brand-${rnEsc(name)}" aria-pressed="${!q && brand === name}">${(name && rnBrandHtml(this._logo(name), this._soon)) || ''}${rnEsc(name || this._t('pic_all'))}</button>`;
     return `<div class="brands">${[''].concat(brands).map(chip).join('')}</div>` +
       (found.length ? `<div class="grid">${found.slice(0, this._shown).map((c) => this._tileHtml(c, !!q || !brand)).join('')}` +
         (found.length > this._shown ? `<button class="btn" data-act="more" data-focus="more">${rnEsc(this._t('pic_more'))} (${found.length - this._shown})</button>` : '') + '</div>'
@@ -222,7 +236,10 @@ export class RnPicturePicker extends HTMLElement {
     else if (d.paint) this._paintCar(d.paint);
     else if (d.act === 'reset') this._set({});
     else {
-      if (d.act === 'open') this._open = !this._open;
+      if (d.act === 'open') {
+        this._open = !this._open;
+        this._first = null;
+      }
       else if (d.act === 'more') this._shown += RN_PICKER_PAGE;
       else if (d.tab) {
         this._tab = d.tab;
@@ -234,6 +251,7 @@ export class RnPicturePicker extends HTMLElement {
         }
       } else if (d.brand !== undefined) {
         this._brand = d.brand;
+        this._first = null;
         this._query = '';
         this._shown = RN_PICKER_PAGE;
       }
@@ -241,6 +259,7 @@ export class RnPicturePicker extends HTMLElement {
       this._error = false;
       if (this._open && !this._cars && this._value.car) this._load();
       this._render();
+      if (d.brand !== undefined) this._toStart();
     }
   }
 
@@ -248,7 +267,8 @@ export class RnPicturePicker extends HTMLElement {
     if (ev.target.type !== 'search') return;
     this._query = ev.target.value;
     this._shown = RN_PICKER_PAGE;
-    this.shadowRoot.querySelector('.results').innerHTML = this._resultsHtml();
+    rnMorph(this.shadowRoot.querySelector('.results'), this._resultsHtml());
+    this._toStart();
   }
 
   _change(ev) {

@@ -195,6 +195,7 @@ export class RenaultMapCard extends HTMLElement {
   }
 
   setConfig(config) {
+    this._redraw = this._redraw || (() => { if (this._hass) this.hass = this._hass; });
     var previous = this._config;
     this._config = Object.assign({}, RN_MAP_DEFAULTS, config || {});
     if (previous && this._tilesKey(previous) !== this._tilesKey(this._config)) this._vectorFailed = false;
@@ -330,7 +331,7 @@ export class RenaultMapCard extends HTMLElement {
 
   // pictures: { <device id>: { car, paint } or { image } }.
   _chosen(id) {
-    return this._config.show_picture ? rnChosenPicture(this._config.pictures?.[id], () => { if (this._hass) this.hass = this._hass; }) : undefined;
+    return this._config.show_picture ? rnChosenPicture(this._config.pictures?.[id], this._redraw) : undefined;
   }
 
   // Redraw only when something shown on the map changes.
@@ -1092,15 +1093,20 @@ export class RenaultMapCardEditor extends HTMLElement {
       });
       this.append(this._pics);
     }
-    var hass = this._hass, ids = [].concat(this._config.devices || []);
-    if (!ids.length) ids = rnVehicles(hass).filter((id) => rnRegistryEntities(hass, id).some((e) => e.entity_id.indexOf('device_tracker.') === 0));
+    var hass = this._hass, found = this._found;
+    // The registry is walked again only when it changes, not at every state.
+    if (found?.entities !== hass.entities || found.devices !== this._config.devices) {
+      var ids = [].concat(this._config.devices || []);
+      if (!ids.length) ids = rnVehicles(hass).filter((id) => rnRegistryEntities(hass, id).some((e) => e.entity_id.indexOf('device_tracker.') === 0));
+      found = this._found = { entities: hass.entities, devices: this._config.devices, list: ids.map((id) => ({ id, photo: rnPhotoEntity(hass, id) })) };
+    }
     var old = {};
     [...this._pics.children].forEach((el) => { old[el.dataset.device] = el; });
-    var list = this._config.show_picture === false ? [] : ids.map((id) => {
+    var list = this._config.show_picture === false ? [] : found.list.map(({ id, photo }) => {
       var el = old[id] || document.createElement('vehicle-picture-picker'), device = hass.devices?.[id];
       el.dataset.device = id;
       el.hass = hass;
-      el.setup?.({ lang: rnMapLang(hass), device, auto: rnPhotoUrl(hass, rnPhotoEntity(hass, id)), name: device?.name_by_user || device?.name, value: rnPictureOf(this._config.pictures?.[id]) });
+      el.setup?.({ lang: rnMapLang(hass), device, auto: rnPhotoUrl(hass, photo), name: device?.name_by_user || device?.name, value: rnPictureOf(this._config.pictures?.[id]) });
       return el;
     });
     if (list.length !== this._pics.children.length || list.some((el, i) => el !== this._pics.children[i])) this._pics.replaceChildren(...list);

@@ -6,7 +6,8 @@ import { source } from "./source.mjs";
 
 const SVG = '<svg data-paint="a1a5ab"><stop stop-color="#a1a5ab"/><stop stop-color="#bdc0c4"/><path fill="#112233"/></svg>';
 
-function load(reply) {
+function load(reply, image = () => Promise.resolve()) {
+  const later = [];
   const defined = {};
   const asked = [];
   const blobs = [];
@@ -17,7 +18,8 @@ function load(reply) {
     document: { documentElement: { lang: "en" }, createElement: () => ({}), querySelector: () => null, addEventListener() {}, removeEventListener() {} },
     location: { href: "http://localhost/" },
     console: { info() {} },
-    setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
+    setTimeout: (fn, ms) => later.push({ fn, ms }), clearTimeout() {},
+    Image: class { set src(url) { asked.push(url); image(url).then(() => this.onload(), () => this.onerror()); } }, setInterval: () => 0, clearInterval() {},
     fetch: (url) => { asked.push(url); return reply(url); },
     Blob: class { constructor(parts) { this.text = parts.join(""); } },
     URL: Object.assign(function URL() {}, { createObjectURL: (b) => `blob:${blobs.push(b.text)}` }),
@@ -26,7 +28,7 @@ function load(reply) {
   ctx.window = ctx;
   vm.createContext(ctx);
   vm.runInContext(source, ctx);
-  return { ctx, defined, asked, blobs };
+  return { ctx, defined, asked, blobs, later };
 }
 const ok = () => Promise.resolve({ ok: true, text: () => Promise.resolve(SVG) });
 const settle = () => new Promise((resolve) => { setImmediate(resolve); });
@@ -59,16 +61,61 @@ test("a car in its own paint is the file itself, another paint is recomputed onc
   assert.doesNotMatch(blobs[0], /stop-color="#(a1a5ab|bdc0c4)"/);
 });
 
-test("jsDelivr unreachable: the integration's picture is shown, the drawing is asked again later", async () => {
-  const { ctx, asked } = load(() => Promise.reject(new Error("offline")));
+test("jsDelivr unreachable: the integration's picture is shown and stays until the drawing is there", async () => {
+  let online = false;
+  const { ctx, asked, later } = load(() => (online ? ok() : Promise.reject(new Error("offline"))));
   const o = { car: "renault-espace", paint: "1e3f6d" };
-  assert.equal(ctx.rnChosenPicture(o), null);
+  let redrawn = 0;
+  const done = () => { redrawn += 1; };
+  assert.equal(ctx.rnChosenPicture(o, done), null);
   await settle();
-  assert.equal(ctx.rnChosenPicture(o), undefined, "falls back");
-  assert.equal(asked.length, 1, "not at once");
-  ctx.rnCarPictures["renault-espace/1e3f6d"].retryAt = 0;
-  assert.equal(ctx.rnChosenPicture(o), null);
-  assert.equal(asked.length, 2);
+  assert.equal(ctx.rnChosenPicture(o, done), undefined, "falls back");
+  assert.equal(redrawn, 1);
+  for (const ms of [2000, 5000, 15000]) {
+    const retry = later.pop();
+    assert.equal(retry.ms, ms, "less and less often");
+    retry.fn();
+    assert.equal(ctx.rnChosenPicture(o, done), undefined, "no empty place while it is asked again");
+    await settle();
+  }
+  assert.equal(redrawn, 1, "nothing changed on the card: not drawn again");
+  assert.equal(asked.length, 4);
+  online = true;
+  later.pop().fn();
+  await settle();
+  assert.equal(redrawn, 2);
+  assert.equal(ctx.rnChosenPicture(o, done), "blob:1");
+});
+
+test("a drawing in its own paint that does not load falls back too, then comes back", async () => {
+  let online = false;
+  const { ctx, later } = load(ok, () => (online ? Promise.resolve() : Promise.reject(new Error("offline"))));
+  const o = { car: "renault-espace" };
+  const file = ctx.rnChosenPicture(o);
+  let redrawn = 0;
+  const done = () => { redrawn += 1; };
+  assert.equal(ctx.rnCarFailed("/local/car.png", done), false, "another picture");
+  assert.equal(ctx.rnCarFailed(file, done), true);
+  assert.equal(ctx.rnCarFailed(file, done), true, "the picture of the header, the same one");
+  assert.equal(redrawn, 1);
+  assert.equal(ctx.rnChosenPicture(o, done), undefined);
+  later.pop().fn();
+  await settle();
+  assert.equal(redrawn, 1);
+  online = true;
+  later.pop().fn();
+  await settle();
+  assert.equal(redrawn, 2);
+  assert.equal(ctx.rnChosenPicture(o, done), file);
+});
+
+test("a card that awaits its drawing is drawn once when it comes, whatever the states received meanwhile", async () => {
+  const { ctx } = load(ok);
+  let redrawn = 0;
+  const done = () => { redrawn += 1; };
+  for (let i = 0; i < 20; i++) ctx.rnChosenPicture({ car: "renault-espace", paint: "#1e3f6d" }, done);
+  await settle();
+  assert.equal(redrawn, 1);
 });
 
 test("paint: with or without #, a number of the YAML, nothing else", () => {
