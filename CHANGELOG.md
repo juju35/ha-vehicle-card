@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.19.0 - 2026-12-28
+
+### Features
+- **A car of the catalogue is now `model`** (and `paint`), as in the other cards. `car`, its name in 3.18, still works; the visual editor writes `model` the next time the picture is changed.
+
 ## 3.18.1 - 2026-12-28
 
 ### Fixes
