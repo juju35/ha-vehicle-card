@@ -8,7 +8,7 @@ import { RN_LEASE_FIGS, RN_TILES } from "./renault-card.js";
 import { RenaultCard } from "./illustrated-header.js";
 import { RnI18n } from "./i18n/tables.js";
 import { rnCarId } from "./catalogue.js";
-import { RN_PLATE_REGIONS, rnPlateCountry } from "./french-licence-plate.js";
+import { RN_PLATE_COUNTRIES, RN_PLATE_REGIONS, rnPlateCountry } from "./french-licence-plate.js";
 
 export function rnEnsureForm(editor) {
   if (editor._form) return;
@@ -28,7 +28,7 @@ export function rnPictureYaml(value) {
   return car ? Object.assign({ model: car }, rest) : rest;
 }
 
-export var RN_EDITOR_DEFAULTS = { profile: 'auto', range_modes: 'folded', rides: 'folded', illustration: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_logo: true, show_image: true, show_plate: true, show_chips: true, show_location: true, show_actions: true, show_data_plan: true, low_range: 100, driving_timeout: 5, freshness: false, freshness_max_age: 24, expand_lease: false, show_lease_margin: true, plate_country: 'F' };
+export var RN_EDITOR_DEFAULTS = { profile: 'auto', range_modes: 'folded', rides: 'folded', illustration: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_logo: true, show_image: true, show_plate: true, show_chips: true, show_location: true, show_actions: true, show_data_plan: true, low_range: 100, driving_timeout: 5, freshness: false, freshness_max_age: 24, expand_lease: false, show_lease_margin: true, plate_country: 'F', plate_ev: false };
 
 // The devices the editor offers: any device with a device_tracker, and the ones the card finds by itself — a sensor of a
 // supported integration, which may give no location (vag_connect reading only the EU Data Act portal). Not Tesla's:
@@ -128,6 +128,7 @@ export class RenaultCardEditor extends HTMLElement {
             { name: 'plate_country', selector: { select: { mode: 'dropdown', custom_value: true, options: this._plateCountries() } } },
             { name: 'plate', selector: { text: {} } },
             ...(rnPlateCountry(this._config?.plate_country) === 'F' ? [{ name: 'plate_department', selector: { text: {} } }] : []),
+            ...(RN_PLATE_COUNTRIES[rnPlateCountry(this._config?.plate_country)]?.ev ? [{ name: 'plate_ev', selector: { boolean: {} } }] : []),
           ],
         },
       ]),
@@ -208,11 +209,14 @@ export class RenaultCardEditor extends HTMLElement {
     return this._topSchema().concat(this._sections());
   }
 
-  // plate_country: each country's sign and its name in the user's language, then the plate with no band.
+  // plate_country: each country's sign and its name in the user's language (France, the default, then by name), then the
+  // plate with no band.
   _plateCountries() {
     var lang = rnIntlLang(RnI18n, this._lang(), this._hass), names = null;
     try { names = new Intl.DisplayNames([lang], { type: 'region' }); } catch (e) { names = null; }
-    var opts = Object.keys(RN_PLATE_REGIONS).map((k) => ({ value: k, label: `${k} · ${names?.of(RN_PLATE_REGIONS[k]) || RN_PLATE_REGIONS[k]}` }));
+    var name = (k) => names?.of(RN_PLATE_REGIONS[k]) || RN_PLATE_REGIONS[k];
+    var signs = Object.keys(RN_PLATE_REGIONS).sort((a, b) => (b === 'F') - (a === 'F') || name(a).localeCompare(name(b), lang));
+    var opts = signs.map((k) => ({ value: k, label: `${k} · ${name(k)}` }));
     opts.push({ value: 'NONE', label: rnT(this._lang(), 'ed_plate_country_none') });
     return opts;
   }
@@ -315,6 +319,8 @@ export class RenaultCardEditor extends HTMLElement {
     if (!value.show_data_plan && value.show_data_plan !== undefined) delete value.data_plan_device_id;
     // The department band is French only: a plate of another country drops it.
     if (rnPlateCountry(value.plate_country) !== 'F') delete value.plate_department;
+    // And only some countries write an electric car's plate in its own colour.
+    if (!RN_PLATE_COUNTRIES[rnPlateCountry(value.plate_country)]?.ev) delete value.plate_ev;
     if (this._config.type) value = Object.assign({ type: this._config.type }, value);
     this._send(value);
   }

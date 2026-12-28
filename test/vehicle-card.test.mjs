@@ -2414,6 +2414,22 @@ test("plate country: each country's colours, bands and format; any other EU code
   assert.equal(ctx.rnPlateFromName("MODEL3", "P"), null);
 });
 
+test("plate of a country outside the EU: its flag or its code alone, no stars; green for an electric Ukrainian car", () => {
+  const stars = (svg) => (svg.match(/<polygon/g) || []).length;
+  for (const [code, sign] of [["SE", "S"], ["fi", "FIN"], ["NO", "N"], ["RS", "SRB"], ["MK", "NMK"], ["LI", "FL"], ["UA", "UA"]]) assert.equal(ctx.rnPlateCountry(code), sign);
+  const ua = ctx.rnPlateSvg("AA 1234 BB", "35", "UA");
+  assert.match(ua, /#0057b7/);
+  assert.match(ua, />UA<\/text>/);
+  assert.doesNotMatch(ua, />35<|#008a3e/);
+  assert.equal(stars(ua), 0);
+  assert.match(ctx.rnPlateSvg("AA 1234 BB", "", "UA", true), /fill="#008a3e"[^>]*>AA 1234 BB</);
+  assert.equal(ctx.rnPlateSvg("AB-123-CD", "35", "F", true), ctx.rnPlateSvg("AB-123-CD", "35"), "green in Ukraine only");
+  const tr = ctx.rnPlateSvg("34 ABC 123", "", "TR");
+  assert.match(tr, />TR<\/text>/);
+  assert.equal(stars(tr), 0);
+  assert.equal(stars(ctx.rnPlateSvg("ABC 123", "", "S")), 12);
+});
+
 test("card editor: plate country with the countries' names and a custom code; the department only for a French plate", () => {
   const Editor = defined["renault-card-editor"];
   const find = (schema, n) => schema.flatMap((s) => (s.schema ? [find(s.schema, n)] : [s])).flat().find((s) => s?.name === n);
@@ -2421,8 +2437,13 @@ test("card editor: plate country with the countries' names and a custom code; th
   ed._config = { type: "custom:vehicle-card" };
   const sel = find(ed._schema(), "plate_country").selector.select;
   assert.equal(sel.custom_value, true);
-  assert.deepEqual([...sel.options.map((o) => o.value)], ["F", "B", "L", "D", "NL", "I", "E", "P", "A", "PL", "UK", "CH", "NONE"]);
-  assert.match(sel.options[2].label, /^L · /);
+  // France, the default, then every country by name, then the plate with no band.
+  const values = [...sel.options.map((o) => o.value)];
+  assert.equal(values.length, 49);
+  assert.deepEqual([values[0], values.at(-1)], ["F", "NONE"]);
+  const names = [...sel.options.slice(1, -1).map((o) => o.label.split(" · ")[1])];
+  assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b, "en")));
+  assert.match(sel.options.find((o) => o.value === "L").label, /^L · Luxembourg/);
   assert.ok(find(ed._schema(), "plate_department"));
   ed._config = { type: "custom:vehicle-card", plate_country: "L" };
   assert.ok(!find(ed._schema(), "plate_department"));
@@ -2431,6 +2452,13 @@ test("card editor: plate country with the countries' names and a custom code; th
   assert.deepEqual(Object.keys(ed._config), ["type", "plate_country"]);
   ed._valueChanged({ stopPropagation() {}, detail: { value: { type: "custom:vehicle-card", plate_department: "35" } } });
   assert.equal(ed._config.plate_department, "35");
+  // The electric car only with Ukraine.
+  assert.ok(!find(ed._schema(), "plate_ev"));
+  ed._valueChanged({ stopPropagation() {}, detail: { value: { type: "custom:vehicle-card", plate_country: "UA", plate_ev: true } } });
+  assert.ok(find(ed._schema(), "plate_ev"));
+  assert.equal(ed._config.plate_ev, true);
+  ed._valueChanged({ stopPropagation() {}, detail: { value: { type: "custom:vehicle-card", plate_country: "L", plate_ev: true } } });
+  assert.deepEqual(Object.keys(ed._config), ["type", "plate_country"]);
   // F is the default: left out of the YAML.
   ed._valueChanged({ stopPropagation() {}, detail: { value: { type: "custom:vehicle-card", plate_country: "F" } } });
   assert.deepEqual(Object.keys(ed._config), ["type"]);
