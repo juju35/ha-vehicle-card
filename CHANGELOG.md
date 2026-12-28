@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.20.0 - 2026-12-28
+
+### Features
+- **Plates of every European country**: `plate_country` draws the flag of a country outside the EU (Ukraine, Norway, Iceland, Serbia…), or its code alone when the flag is too detailed, instead of the EU stars. The visual editor lists them all, by name.
+- **Electric vehicle** (`plate_ev`): the registration of a Ukrainian plate in green, off by default.
+
+### Fixes
+- The ISO code of every country gives its sign on the plate: `SE` draws S, `FI` draws FIN.
+
 ## 3.19.0 - 2026-12-28
 
 ### Features

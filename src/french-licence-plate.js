@@ -111,7 +111,9 @@ export function rnDeptEmblem(dept, x, y, w, h) {
 
 // Plate styles by country (plate_country): the EU distinguishing sign, the background and character colours, and the
 // bands each country draws. Plates keep the 520 × 110 mm proportions of the French one (1 unit = 1 mm).
-//   band: 'eu' (EU band with the code), 'uk' (Union flag over UK), 'ch' (Swiss flag), none (no left band)
+//   band: 'eu' (EU band with the code), 'uk' (Union flag over UK), 'ch' (Swiss flag), 'flag' (blue band with the code, under
+//   `flag` when the flag is only stripes or a Nordic cross: one with arms or finer details is left out), none (no left band)
+//   ev: the characters of an electric car (plate_ev)
 //   right: 'blue' | 'yellow' (blank right band), 'dept' (French department band)
 export var RN_PLATE_COUNTRIES = {
   F: { band: 'eu', right: 'dept' },
@@ -126,12 +128,35 @@ export var RN_PLATE_COUNTRIES = {
   PL: { band: 'eu' },
   UK: { band: 'uk' },
   CH: { band: 'ch' },
+  UA: { band: 'flag', flag: ['h', '#0057b7', '#ffd700'], ev: '#008a3e' },
+  N: { band: 'flag', flag: ['nordic', '#ba0c2f', '#ffffff', '#00205b'] },
+  IS: { band: 'flag', flag: ['nordic', '#02529c', '#ffffff', '#dc1e35'] },
+  MC: { band: 'flag', flag: ['h', '#ce1126', '#ffffff'] },
+  MD: { band: 'flag', flag: ['v', '#0046ae', '#ffd200', '#cc092f'] },
+  SRB: { band: 'flag', flag: ['h', '#c6363c', '#0c4076', '#ffffff'] },
+  RUS: { band: 'flag', flag: ['h', '#ffffff', '#0039a6', '#d52b1e'] },
+  BY: { band: 'flag', flag: ['h', '#c8313e', '#4aa657'] },
+  AM: { band: 'flag', flag: ['h', '#d90012', '#0033a0', '#f2a800'] },
+  AZ: { band: 'flag', flag: ['h', '#00b5e2', '#ef3340', '#509e2f'] },
+  AND: { band: 'flag', flag: ['v', '#10069f', '#fedf00', '#d50032'] },
+  FL: { band: 'flag', flag: ['h', '#002b7f', '#cf142b'] },
+  RSM: { band: 'flag', flag: ['h', '#ffffff', '#5eb6e4'] },
+  AL: { band: 'flag' },
+  BIH: { band: 'flag' },
+  GE: { band: 'flag' },
+  MNE: { band: 'flag' },
+  NMK: { band: 'flag' },
+  TR: { band: 'flag' },
   NONE: {},
 };
-// ISO 3166 codes (and GB) accepted for the EU signs above.
-export var RN_PLATE_ALIASES = { FR: 'F', BE: 'B', LU: 'L', DE: 'D', IT: 'I', ES: 'E', PT: 'P', AT: 'A', GB: 'UK', GENERIC: 'NONE', OTHER: 'NONE' };
+// ISO 3166 codes accepted for the signs that differ from them.
+export var RN_PLATE_ALIASES = { FR: 'F', BE: 'B', LU: 'L', DE: 'D', IT: 'I', ES: 'E', PT: 'P', AT: 'A', GB: 'UK',
+  EE: 'EST', FI: 'FIN', HU: 'H', IE: 'IRL', MT: 'M', SE: 'S', SI: 'SLO',
+  NO: 'N', RS: 'SRB', RU: 'RUS', AD: 'AND', LI: 'FL', SM: 'RSM', BA: 'BIH', ME: 'MNE', MK: 'NMK', GENERIC: 'NONE', OTHER: 'NONE' };
 // The ISO region of each sign, for the country's name in the visual editor (Intl.DisplayNames).
-export var RN_PLATE_REGIONS = { F: 'FR', B: 'BE', L: 'LU', D: 'DE', NL: 'NL', I: 'IT', E: 'ES', P: 'PT', A: 'AT', PL: 'PL', UK: 'GB', CH: 'CH' };
+export var RN_PLATE_REGIONS = { F: 'FR', B: 'BE', L: 'LU', D: 'DE', NL: 'NL', I: 'IT', E: 'ES', P: 'PT', A: 'AT', PL: 'PL', UK: 'GB', CH: 'CH',
+  BG: 'BG', HR: 'HR', CY: 'CY', CZ: 'CZ', DK: 'DK', EST: 'EE', FIN: 'FI', GR: 'GR', H: 'HU', IRL: 'IE', LV: 'LV', LT: 'LT', M: 'MT', RO: 'RO', SK: 'SK', SLO: 'SI', S: 'SE',
+  UA: 'UA', N: 'NO', IS: 'IS', MC: 'MC', MD: 'MD', SRB: 'RS', RUS: 'RU', BY: 'BY', AM: 'AM', AZ: 'AZ', AND: 'AD', FL: 'LI', RSM: 'SM', AL: 'AL', BIH: 'BA', GE: 'GE', MNE: 'ME', NMK: 'MK', TR: 'TR' };
 
 // The plate_country option → its sign: a known country, NONE (no band), or any other 1-3 letter code (EU band
 // with that code). Empty → F, the French plate the card always drew.
@@ -175,24 +200,38 @@ export function rnSwissFlag(x, y, s) {
   return `<g><rect x="${x}" y="${y}" width="${s}" height="${s}" fill="#da291c"/><path fill="#fff" d="M${x + 13 * a} ${y + 6 * a} h${6 * a} v${7 * a} h${7 * a} v${6 * a} h${-7 * a} v${7 * a} h${-6 * a} v${-7 * a} h${-7 * a} v${-6 * a} h${7 * a} Z"/></g>`;
 }
 
+// A flag made of equal stripes, horizontal ('h') or vertical ('v'), or of a Nordic cross ('nordic': field, cross, inner cross).
+export function rnBandFlag(spec, x, y, w, h) {
+  var kind = spec[0], cols = spec.slice(1), n = cols.length;
+  var rect = (rx, ry, rw, rh, col) => `<rect x="${rx.toFixed(2)}" y="${ry.toFixed(2)}" width="${rw.toFixed(2)}" height="${rh.toFixed(2)}" fill="${col}"/>`;
+  var out;
+  if (kind === 'nordic') {
+    var bar = (col, t) => rect(x, y + (h - t) / 2, w, t, col) + rect(x + w * 0.38 - t / 2, y, t, h, col);
+    out = rect(x, y, w, h, cols[0]) + bar(cols[1], h * 0.22) + bar(cols[2], h * 0.1);
+  } else {
+    out = cols.map((col, i) => (kind === 'h' ? rect(x, y + i * h / n, w, h / n, col) : rect(x + i * w / n, y, w / n, h, col))).join('');
+  }
+  return `<g>${out}<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#fff" stroke-width="0.8"/></g>`;
+}
+
 // Regulation dimensions (arrêté du 9 février 2009, 520 × 110 mm plate, 1 unit = 1 mm):
 // usable area 510 × 100 (5 mm border), blue bands 45 × 100 flush with the usable
 // edges (spacing 0), characters ≈ 76 mm high with ≥ 5 mm clearance to bands/edges.
 // Other countries keep these proportions with their own colours and bands (rnPlateCountry).
-export function rnPlateSvg(plate, dept, country) {
+export function rnPlateSvg(plate, dept, country, ev) {
   var code = rnPlateCountry(country);
   var spec = RN_PLATE_COUNTRIES[code] || { band: 'eu' };
-  var blue = '#003da5', yellow = '#ffd200', bg = spec.bg || '#fff', fg = spec.fg || '#111';
+  var blue = '#003da5', yellow = '#ffd200', bg = spec.bg || '#fff', fg = (ev && spec.ev) || spec.fg || '#111';
   var left = '';
-  if (spec.band === 'eu') {
-    // EU emblem: ring of 12 stars centred in the 45 mm euroband, the country's sign below.
+  if (spec.band === 'eu' || spec.band === 'flag') {
+    // EU emblem: ring of 12 stars centred in the 45 mm euroband, the country's sign below; its flag outside the EU.
     var stars = '';
-    for (var i = 0; i < 12; i++) {
+    if (spec.band === 'eu') for (var i = 0; i < 12; i++) {
       var a = i * Math.PI / 6;
       stars += rnStar(27.5 + 13 * Math.cos(a), 31 + 13 * Math.sin(a), 3.4);
     }
     left = '<path d="M9 5 H50 V105 H9 a4 4 0 0 1 -4 -4 V9 a4 4 0 0 1 4 -4 Z" fill="' + blue + '"/>' +
-      '<g fill="' + yellow + '">' + stars + '</g>' +
+      (stars ? '<g fill="' + yellow + '">' + stars + '</g>' : spec.flag ? rnBandFlag(spec.flag, 12, 13, 31, 24) : '') +
       '<text x="27.5" y="96" text-anchor="middle" fill="#fff" font-size="' + (code.length > 1 ? 34 : 42) + '" font-weight="700" font-family="Arial,sans-serif"' +
       (code.length > 1 ? ' textLength="' + (code.length > 2 ? 38 : 34) + '" lengthAdjust="spacingAndGlyphs"' : '') + '>' + rnEsc(code) + '</text>';
   } else if (spec.band === 'uk') {

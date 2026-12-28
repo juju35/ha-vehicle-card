@@ -723,7 +723,7 @@ export class RenaultCard extends HTMLElement {
       ((c.show_logo && rnBrandHtml(this._r?.brand, () => { this._sig = null; this._update(); })) ||
         (imgSrc && !c.show_logo ? '' : `<div class="badge"><ha-icon icon="${this._r?.bike ? 'mdi:bicycle-electric' : 'mdi:car'}"></ha-icon></div>`)) +
       `<div class="titles">${title}${subtitle}</div>` +  // kept empty: it pushes the plate to the right
-      (plate ? rnPlateSvg(plate, c.plate_department, c.plate_country) : '') + this._headerAction() +
+      (plate ? rnPlateSvg(plate, c.plate_department, c.plate_country, c.plate_ev) : '') + this._headerAction() +
       '</div>';
   }
 
@@ -1005,7 +1005,7 @@ export class RenaultCard extends HTMLElement {
     var plate = !c.show_plate ? null : c.plate ? rnPlateOption(c.plate, c.plate_country) : dev ? rnPlateFromName(dev.name, c.plate_country) : null;
 
     // Illustrated header: the plate goes to the body, at the top right of the picture (or on its own line).
-    var bodyPlate = this._illustrated() && plate ? rnPlateSvg(plate, c.plate_department, c.plate_country) : '';
+    var bodyPlate = this._illustrated() && plate ? rnPlateSvg(plate, c.plate_department, c.plate_country, c.plate_ev) : '';
     var header = this._header(name, model, bodyPlate ? null : plate, imgSrc, imgSrc);
     var imgH = Number(c.image_height) || 0;
     var image = picture ? `<div class="image${id.drawn ? ' drawn' : ''}${bodyPlate ? ' with-plate' : ''}">${bodyPlate}<img src="${rnEsc(picture)}" alt="${rnEsc(name)}"${imgH > 0 ? ` style="max-height:${imgH}px"` : ''}></div>`

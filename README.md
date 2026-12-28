@@ -419,10 +419,13 @@ plate_department: "35"
 | `PL` | Polish: white |
 | `UK` | British: white, Union flag and UK (`AB12CDE` → `AB12 CDE`) |
 | `CH` | Swiss: white, Swiss flag |
-| any other code, e.g. `CZ` | EU band with that code |
+| `UA`, `N`, `IS`, `MC`, `MD`, `SRB`, `RUS`, `BY`, `AM`, `AZ`, `AND`, `FL`, `RSM` | White, blue band with the flag and the code. For `UA`, `plate_ev: true` writes the registration of an electric car in green |
+| `AL`, `BIH`, `GE`, `MNE`, `NMK`, `TR` | White, blue band with the code |
+| `BG`, `CY`, `CZ`, `DK`, `EST`, `FIN`, `GR`, `H`, `HR`, `IRL`, `LT`, `LV`, `M`, `RO`, `S`, `SK`, `SLO` | White, EU band with the code |
+| any other code | EU band with that code |
 | `NONE` | No band |
 
-ISO codes are accepted too (`LU`, `BE`, `DE`, `GB`…). The plate is read from the device name only for the French, Belgian, Italian, Spanish and British formats; otherwise type it with `plate`.
+ISO codes are accepted too (`LU`, `BE`, `SE`, `GB`…). The plate is read from the device name only for the French, Belgian, Italian, Spanish and British formats; otherwise type it with `plate`.
 
 ```yaml
 plate: AB1234
@@ -567,7 +570,8 @@ entities:
 | `show_plate` | ❌ | `true` | Show the licence plate (when the device name is a registration of the plate's country, or with `plate`) |
 | `plate` | ❌ | — | Registration typed by hand, for an integration that does not give it in the device name; one in the usual format of `plate_country` is written as on its plates (French `AB123CD` → `AB-123-CD`), any other is shown as typed. See [Licence plate](#licence-plate) |
 | `plate_department` | ❌ | — | Department number on the right of a French plate, e.g. `35`; departments of Brittany, Occitania, Île-de-France, Provence, Corsica and Burgundy get their traditional regional emblem |
-| `plate_country` | ❌ | `F` | Country of the plate: `F`, `B`, `L`, `D`, `NL`, `I`, `E`, `P`, `A`, `PL`, `UK`, `CH`, any other EU code (EU band with that code) or `NONE` (no band). See [Licence plate](#licence-plate) |
+| `plate_country` | ❌ | `F` | Country of the plate: `F`, `B`, `L`, `D`, `NL`, `I`, `E`, `P`, `A`, `PL`, `UK`, `CH`, any other European country or `NONE` (no band). See [Licence plate](#licence-plate) |
+| `plate_ev` | ❌ | `false` | Electric vehicle: the registration in green, with `plate_country: UA` only |
 | `show_location` | ❌ | `true` | Show the location row |
 | `show_actions` | ❌ | `true` | Show the action buttons and charge mode |
 | `flat` | ❌ | `false` | Drop the grey background behind the inner blocks (tiles, rows, buttons, lease, data plan) for a clean, uniform card; the status colours stay, and neutral buttons and the charge-mode menu keep an outline |
