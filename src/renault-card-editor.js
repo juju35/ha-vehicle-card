@@ -7,6 +7,7 @@ import { RN_SEVERITY } from "./lease-tracking.js";
 import { RN_LEASE_FIGS, RN_TILES } from "./renault-card.js";
 import { RenaultCard } from "./illustrated-header.js";
 import { RnI18n } from "./i18n/tables.js";
+import { rnCarId } from "./catalogue.js";
 import { RN_PLATE_REGIONS, rnPlateCountry } from "./french-licence-plate.js";
 
 export function rnEnsureForm(editor) {
@@ -18,7 +19,13 @@ export function rnEnsureForm(editor) {
 
 // The options of a vehicle's picture: an address, or a car of the catalogue and its paint.
 export function rnPictureOf(o) {
-  return o?.image ? { image: o.image } : o?.car ? Object.assign({ car: o.car }, o.paint != null && { paint: o.paint }) : {};
+  return o?.image ? { image: o.image } : rnCarId(o) ? Object.assign({ car: rnCarId(o) }, o.paint != null && { paint: o.paint }) : {};
+}
+
+// The same, as written in the YAML: the car is `model`.
+export function rnPictureYaml(value) {
+  var { car, ...rest } = value;
+  return car ? Object.assign({ model: car }, rest) : rest;
 }
 
 export var RN_EDITOR_DEFAULTS = { profile: 'auto', range_modes: 'folded', rides: 'folded', illustration: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_logo: true, show_image: true, show_plate: true, show_chips: true, show_location: true, show_actions: true, show_data_plan: true, low_range: 100, driving_timeout: 5, freshness: false, freshness_max_age: 24, expand_lease: false, show_lease_margin: true, plate_country: 'F' };
@@ -246,8 +253,8 @@ export class RenaultCardEditor extends HTMLElement {
     this._picker.addEventListener('picture-changed', (ev) => {
       ev.stopPropagation();
       var value = Object.assign({}, this._config);
-      ['image', 'car', 'paint'].forEach((k) => { delete value[k]; });
-      this._send(Object.assign(value, ev.detail.value));
+      ['image', 'model', 'car', 'paint'].forEach((k) => { delete value[k]; });
+      this._send(Object.assign(value, rnPictureYaml(ev.detail.value)));
     });
     this.append(this._top, this._picker);
   }

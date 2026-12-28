@@ -201,11 +201,11 @@ The **picture** part of the visual editor offers 456 cars from 38 brands, each i
 | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/catalogue.png" alt="Catalogue in the visual editor" width="387"> | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/catalogue-dark.png" alt="Catalogue in the visual editor, dark theme" width="387"> |
 
 ```yaml
-car: renault-espace
+model: renault-espace
 paint: "#1e3f6d"   # optional: the drawing's own paint by default
 ```
 
-The drawings are in [juju35/vehicle-images](https://github.com/juju35/vehicle-images) and served by [jsDelivr](https://www.jsdelivr.com): the card loads the one it shows, the browser then keeps it. Without internet access the integration's picture is shown instead. A dashboard that uses no `car` never contacts jsDelivr.
+The drawings are in [juju35/vehicle-images](https://github.com/juju35/vehicle-images) and served by [jsDelivr](https://www.jsdelivr.com): the card loads the one it shows, the browser then keeps it. Without internet access the integration's picture is shown instead. A dashboard that uses no `model` never contacts jsDelivr.
 
 #### Your own picture
 
@@ -215,7 +215,7 @@ In the visual editor, **My picture** sends a file to Home Assistant, which keeps
 image: /local/renault/clio.png
 ```
 
-`image` takes priority over `car`, and `car` over the integration's picture. `image_height` sets the picture's height in pixels (150 by default), for example `image_height: 220` for a bigger car or `90` for a smaller one. With no picture, or with `show_image: false`, the card shows only the brand's logo next to the name (or a car icon with `show_logo: false`, or for a brand without a logo).
+`image` takes priority over `model`, and `model` over the integration's picture. `image_height` sets the picture's height in pixels (150 by default), for example `image_height: 220` for a bigger car or `90` for a smaller one. With no picture, or with `show_image: false`, the card shows only the brand's logo next to the name (or a car icon with `show_logo: false`, or for a brand without a logo).
 
 ### Lease tracking (LOA)
 
@@ -549,9 +549,9 @@ entities:
 | `illustration_theme` | ❌ | `auto` | `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
 | `show_title` | ❌ | `true` | Show the title (the name) in the header, e.g. `false` when the card sits under a section heading |
 | `show_subtitle` | ❌ | `true` | Show the subtitle under the title (the time left or range on the illustrated header, else the model; the status is a pill after the title); a model that only repeats the name is never shown twice |
-| `image` | ❌ | Auto | Picture URL; overrides `car` and the integration's picture |
-| `car` | ❌ | — | Car of the [catalogue](#a-car-of-the-catalogue), for example `renault-espace`; overrides the integration's picture |
-| `paint` | ❌ | The drawing's own | Paint of `car`, as a hex code between quotes (`"#1e3f6d"`) |
+| `image` | ❌ | Auto | Picture URL; overrides `model` and the integration's picture |
+| `model` | ❌ | — | Car of the [catalogue](#a-car-of-the-catalogue), for example `renault-espace`; overrides the integration's picture. `car`, its name in 3.18, still works |
+| `paint` | ❌ | The drawing's own | Paint of `model`, as a hex code between quotes (`"#1e3f6d"`) |
 | `show_logo` | ❌ | `true` | Show the brand's logo next to the name (follows the theme text colour) |
 | `show_image` | ❌ | `true` | Show the vehicle picture |
 | `image_height` | ❌ | `150` | Maximum height of the vehicle picture, in pixels (full card; the mini card keeps its compact picture) |
@@ -633,7 +633,7 @@ height: 400
 | `show_home` | ❌ | `true` | Home marker |
 | `show_name` | ❌ | `true` | Vehicle name on the markers |
 | `show_picture` | ❌ | `true` | Vehicle picture on the markers and in the popup: the one the integration gives, else the `entity_picture` of its device tracker (which you can set with [customize](https://www.home-assistant.io/docs/configuration/customizing-devices/)) |
-| `pictures` | ❌ | — | Picture of each vehicle, by device ID: a car of the [catalogue](#a-car-of-the-catalogue) (`car`, `paint`) or a URL (`image`). In the visual editor, one part per vehicle |
+| `pictures` | ❌ | — | Picture of each vehicle, by device ID: a car of the [catalogue](#a-car-of-the-catalogue) (`model`, `paint`) or a URL (`image`). In the visual editor, one part per vehicle |
 | `show_fullscreen` | ❌ | `true` | Full screen button under the zoom buttons, at the bottom right of the map (on iPhone the card fills the screen) |
 | `language` | ❌ | Auto | Force language: `en`, `fr`, `de`, `es`, `sr`, `sr-Latn`, `it`, `nl`, `pt`, `pl`, `ro`, `da`, `sv`, `bg`, `ru`, `uk`, `hu`, `sk`, `cs`, `sl`, `lv` or `el` (auto-detects from HA settings) |
 

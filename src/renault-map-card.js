@@ -7,7 +7,7 @@ import { RN_LANGUAGE_FIELD, RN_ROLES, rnBrandHtml, rnBrandKey, rnDeviceEntities,
 import { RN_BIKE_ROLES, rnIsBike } from "./bike.js";
 import { rnInk } from "./lease-tracking.js";
 import { RN_NO_VALUE, RN_PILL_STYLE, RN_SCENE_STYLE, RenaultCard, rnIsNight, rnMorph, rnSceneSvg, rnUid } from "./illustrated-header.js";
-import { rnEnsureForm, rnPictureOf } from "./renault-card-editor.js";
+import { rnEnsureForm, rnPictureOf, rnPictureYaml } from "./renault-card-editor.js";
 import { rnChosenPicture } from "./catalogue.js";
 import { RnMapI18n } from "./i18n/tables.js";
 
@@ -1089,7 +1089,7 @@ export class RenaultMapCardEditor extends HTMLElement {
       this._pics.style.cssText = 'display:flex;flex-direction:column;gap:12px;margin-top:16px';
       this._pics.addEventListener('picture-changed', (ev) => {
         ev.stopPropagation();
-        this._setPicture(ev.target.dataset.device, ev.detail.value);
+        this._setPicture(ev.target.dataset.device, rnPictureYaml(ev.detail.value));
       });
       this.append(this._pics);
     }

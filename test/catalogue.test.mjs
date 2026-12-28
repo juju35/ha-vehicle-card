@@ -147,6 +147,10 @@ test("editor: a new picture replaces the former one, the other options stay", ()
   const { ctx } = load(ok);
   assert.equal(JSON.stringify(ctx.rnPictureOf({ name: "Car", car: "renault-espace", paint: "#1e3f6d" })), '{"car":"renault-espace","paint":"#1e3f6d"}');
   assert.equal(JSON.stringify(ctx.rnPictureOf({ image: "/a.png", car: "x" })), '{"image":"/a.png"}');
+  assert.equal(JSON.stringify(ctx.rnPictureOf({ model: "renault-espace", car: "x" })), '{"car":"renault-espace"}', "model, else its former name car");
+  assert.equal(JSON.stringify(ctx.rnPictureYaml({ car: "renault-espace", paint: "#1e3f6d" })), '{"model":"renault-espace","paint":"#1e3f6d"}', "written as model");
+  assert.equal(JSON.stringify(ctx.rnPictureYaml({ image: "/a.png" })), '{"image":"/a.png"}');
+  assert.equal(ctx.rnChosenPicture({ model: "renault-espace" }), ctx.rnChosenPicture({ car: "renault-espace" }));
   assert.equal(JSON.stringify(ctx.rnPictureOf(undefined)), "{}");
 });
 

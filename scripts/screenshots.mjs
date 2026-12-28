@@ -423,7 +423,7 @@ for (const [pos, v] of [["front_left", "2.5"], ["front_right", "2.5"], ["rear_le
 R("button.espace_sound_horn", "start_horn", "unknown", { friendly_name: "Espace Sound horn" });
 R("button.espace_flash_lights", "start_lights", "unknown", { friendly_name: "Espace Flash lights" });
 // Their picture: a car of the catalogue, as chosen in the visual editor.
-const CHOSEN = { espace: { car: "renault-espace" }, captur: { car: "renault-captur", paint: "#335688" } };
+const CHOSEN = { espace: { model: "renault-espace" }, captur: { model: "renault-captur", paint: "#335688" } };
 const C = (...a) => add("captur", "renault", ...a);
 C("sensor.captur_mileage", "mileage", "12804", { device_class: "distance", state_class: "total_increasing", unit_of_measurement: "km" });
 C("sensor.captur_battery_level", "battery_level", "78", { device_class: "battery", unit_of_measurement: "%" });

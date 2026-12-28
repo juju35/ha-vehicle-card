@@ -99,9 +99,14 @@ export function rnCarFailed(url, done) {
   return true;
 }
 
-// Picture chosen for a vehicle: an address (image), else a car of the catalogue (car, paint). undefined: none chosen.
+// Picture chosen for a vehicle: an address (image), else a car of the catalogue (model, paint). undefined: none chosen.
 export function rnChosenPicture(o, done) {
-  return o?.image || rnCarPicture(o?.car, o?.paint, done);
+  return o?.image || rnCarPicture(rnCarId(o), o?.paint, done);
+}
+
+// Its id in the options: `model`, or `car`, its name before 3.19.
+export function rnCarId(o) {
+  return o?.model || o?.car;
 }
 
 // Every car, read once per page and only by the visual editor.
