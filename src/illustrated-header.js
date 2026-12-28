@@ -5,6 +5,7 @@
 // alone (a light theme keeps the day picture after sunset).
 import { RN_ORANGE_LOGO, RN_ORANGE_URL, RN_RENAULT_LOGO } from "./card-picker.js";
 import { rnEsc, rnIntlLang, rnMoneyFormat, rnPlural, rnRelative, rnResolveLang, rnT } from "./i18n-helpers.js";
+import { rnChosenPicture } from "./catalogue.js";
 import { RN_DOORS, RN_KM_PER_MILE, RN_MINUTES, RN_PLAN_ROLES, RN_ROLES, RN_TYRES, rnBar, rnBrandHtml, rnBrandKey, rnDeviceEntities, rnFindDataPlan, rnFindRole, rnFindVehicle, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnResolvedReady, rnRetryPictures, rnStateless, rnTyrePos, rnVolvoPicture, rnWatchPictures } from "./entity-discovery.js";
 import { RN_BUTTON_ICONS, rnEntityIcon, rnExtraTiles, rnPlateFromName, rnPlateOption, rnPlateSvg } from "./french-licence-plate.js";
 import { RN_ERR, RN_OK, RN_WARN, rnInk, rnLeaseDates, rnLeaseStatus, rnSeverityColor } from "./lease-tracking.js";
@@ -842,8 +843,17 @@ export class RenaultCard extends HTMLElement {
       deviceName: deviceName,
       name: c.name || deviceName || this._t('vehicle'),
       model: rnModelLabel(this._hass, r.deviceId, dev),
-      imgSrc: c.show_image ? (c.image || rnPhotoUrl(this._hass, r.photo) || (r.brand === 'volvo' ? rnVolvoPicture(this._hass, dev, () => { this._sig = null; this._update(); }) : null)) : null,
+      imgSrc: c.show_image ? this._picture(r, dev) : null,
     };
+  }
+
+  // The picture chosen in the options (an address, or a car of the catalogue), else the integration's. Nothing while the
+  // chosen drawing loads.
+  _picture(r, dev) {
+    var redraw = () => { this._sig = null; this._update(); };
+    var chosen = rnChosenPicture(this._config, redraw);
+    if (chosen !== undefined) return chosen;
+    return rnPhotoUrl(this._hass, r.photo) || (r.brand === 'volvo' ? rnVolvoPicture(this._hass, dev, redraw) : null);
   }
 
   _batteryTile(ent) {

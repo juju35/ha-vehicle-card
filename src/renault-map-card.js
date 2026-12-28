@@ -7,7 +7,8 @@ import { RN_LANGUAGE_FIELD, RN_ROLES, rnBrandHtml, rnBrandKey, rnDeviceEntities,
 import { RN_BIKE_ROLES, rnIsBike } from "./bike.js";
 import { rnInk } from "./lease-tracking.js";
 import { RN_NO_VALUE, RN_PILL_STYLE, RN_SCENE_STYLE, RenaultCard, rnIsNight, rnMorph, rnSceneSvg, rnUid } from "./illustrated-header.js";
-import { rnEnsureForm } from "./renault-card-editor.js";
+import { rnEnsureForm, rnPictureOf } from "./renault-card-editor.js";
+import { rnChosenPicture } from "./catalogue.js";
 import { RnMapI18n } from "./i18n/tables.js";
 
 export var RN_MAP_DEFAULTS = { illustration: true, illustration_theme: 'auto', height: 400, show_icon: true, show_home: true, show_name: true, show_picture: true, show_fullscreen: true, map_style: 'ha', theme: 'auto' };
@@ -165,7 +166,8 @@ export function rnVehicleEntities(hass, deviceId) {
 }
 
 // photo: the renault_picture entity id, resolved once by the map card's discovery (walked here if omitted).
-export function rnVehicle(hass, deviceId, ent, photo) {
+// chosen: the picture set for this vehicle in the options; undefined for its integration's, null while it loads.
+export function rnVehicle(hass, deviceId, ent, photo, chosen) {
   var device = hass.devices?.[deviceId];
   ent = ent || rnVehicleEntities(hass, deviceId);
   var tracker = ent.location && hass.states[ent.location];
@@ -177,7 +179,7 @@ export function rnVehicle(hass, deviceId, ent, photo) {
     tracker: tracker,
     name: device ? String(device.name_by_user || device.name || '').trim() : tracker.attributes.friendly_name,
     model: rnModelLabel(hass, deviceId, device),
-    image: rnPhotoUrl(hass, photo === undefined ? rnPhotoEntity(hass, deviceId) : photo),
+    image: chosen !== undefined ? chosen : rnPhotoUrl(hass, photo === undefined ? rnPhotoEntity(hass, deviceId) : photo),
     lat: tracker.attributes.latitude,
     lon: tracker.attributes.longitude,
   };
@@ -323,7 +325,12 @@ export class RenaultMapCard extends HTMLElement {
 
   _vehicles() {
     var hass = this._hass, d = this._discovered();
-    return d.ids.map((id) => rnVehicle(hass, id, d.ents[id], d.photos[id])).filter(Boolean);
+    return d.ids.map((id) => rnVehicle(hass, id, d.ents[id], d.photos[id], this._chosen(id))).filter(Boolean);
+  }
+
+  // pictures: { <device id>: { car, paint } or { image } }.
+  _chosen(id) {
+    return this._config.show_picture ? rnChosenPicture(this._config.pictures?.[id], () => { if (this._hass) this.hass = this._hass; }) : undefined;
   }
 
   // Redraw only when something shown on the map changes.
@@ -1013,6 +1020,7 @@ export class RenaultMapCardEditor extends HTMLElement {
     this._hass = hass;
     if (this._form && prevLang === rnMapLang(hass)) {
       this._form.hass = hass;
+      this._setupPickers();
     } else {
       this._render();
     }
@@ -1070,6 +1078,41 @@ export class RenaultMapCardEditor extends HTMLElement {
     var data = Object.assign({}, RN_MAP_DEFAULTS, this._config);
     if (data.title === undefined) data.title = mt.default_title;
     this._form.data = data;
+    this._setupPickers();
+  }
+
+  // One picture part per vehicle of the map, after the form.
+  _setupPickers() {
+    if (!this._pics) {
+      this._pics = document.createElement('div');
+      this._pics.style.cssText = 'display:flex;flex-direction:column;gap:12px;margin-top:16px';
+      this._pics.addEventListener('picture-changed', (ev) => {
+        ev.stopPropagation();
+        this._setPicture(ev.target.dataset.device, ev.detail.value);
+      });
+      this.append(this._pics);
+    }
+    var hass = this._hass, ids = [].concat(this._config.devices || []);
+    if (!ids.length) ids = rnVehicles(hass).filter((id) => rnRegistryEntities(hass, id).some((e) => e.entity_id.indexOf('device_tracker.') === 0));
+    var old = {};
+    [...this._pics.children].forEach((el) => { old[el.dataset.device] = el; });
+    var list = this._config.show_picture === false ? [] : ids.map((id) => {
+      var el = old[id] || document.createElement('vehicle-picture-picker'), device = hass.devices?.[id];
+      el.dataset.device = id;
+      el.hass = hass;
+      el.setup?.({ lang: rnMapLang(hass), device, auto: rnPhotoUrl(hass, rnPhotoEntity(hass, id)), name: device?.name_by_user || device?.name, value: rnPictureOf(this._config.pictures?.[id]) });
+      return el;
+    });
+    if (list.length !== this._pics.children.length || list.some((el, i) => el !== this._pics.children[i])) this._pics.replaceChildren(...list);
+  }
+
+  _setPicture(id, picture) {
+    var value = Object.assign({}, this._config), pictures = Object.assign({}, value.pictures);
+    if (Object.keys(picture).length) pictures[id] = picture; else delete pictures[id];
+    if (Object.keys(pictures).length) value.pictures = pictures; else delete value.pictures;
+    this._config = value;
+    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: value }, bubbles: true, composed: true }));
+    this._setupPickers();
   }
 
   _valueChanged(ev) {

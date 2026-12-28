@@ -84,6 +84,22 @@ const TILES = `${root}scripts/tiles`;
 const USER_AGENT = "ha-vehicle-card screenshots (+https://github.com/juju35/ha-vehicle-card)";
 let http = null;
 
+// The catalogue, from a fixed release: a later one must not change the captures by itself.
+const CATALOGUE = "https://cdn.jsdelivr.net/gh/juju35/vehicle-images@1/";
+const CATALOGUE_RELEASE = CATALOGUE.replace("@1/", "@1.0.0/");
+const drawings = new Map();
+function catalogueFile(path) {
+  if (!drawings.has(path)) {
+    drawings.set(path, (async () => {
+      http ??= await request.newContext({ extraHTTPHeaders: { "User-Agent": USER_AGENT } });
+      const resp = await http.get(CATALOGUE_RELEASE + path, { timeout: 30000 });
+      if (!resp.ok()) throw new Error(`${CATALOGUE_RELEASE}${path}: HTTP ${resp.status()}`);
+      return resp.body();
+    })());
+  }
+  return drawings.get(path);
+}
+
 // One OpenStreetMap tile, from scripts/tiles or downloaded once (tile usage policy: identify, cache).
 async function osmTile(z, x, y) {
   const path = `${TILES}/${z}/${x}/${y}.png`;
@@ -154,6 +170,15 @@ export async function render(shots, { icons = {}, hass = {}, extra = "" } = {}) 
       await route.abort();
     }
   });
+  await context.route(`${CATALOGUE}**`, async (route) => {
+    const path = route.request().url().slice(CATALOGUE.length);
+    try {
+      await route.fulfill({ body: await catalogueFile(path), contentType: path.endsWith(".svg") ? "image/svg+xml" : "application/json", headers: { "Access-Control-Allow-Origin": "*" } });
+    } catch (err) {
+      errors.push(err.message);
+      await route.abort();
+    }
+  });
   const page = await context.newPage();
   let current = "";
   page.on("pageerror", (err) => console.error(`${current}: ${err.message}`));
@@ -164,16 +189,18 @@ export async function render(shots, { icons = {}, hass = {}, extra = "" } = {}) 
     await page.addScriptTag({ content: haElements(icons) + extra });
     await page.addScriptTag({ content: cardJs });
     await page.evaluate(
-      ({ type, config, hass, dark }) => {
+      ({ type, config, setup, hass, dark }) => {
         const el = document.createElement(type);
-        el.setConfig({ type: `custom:${type}`, ...config });
+        // setup: a part of the visual editor, which is not a card.
+        if (setup) el.setup(setup);
+        else el.setConfig({ type: `custom:${type}`, ...config });
         el.hass = { states: {}, entities: {}, devices: {}, language: "en", locale: { language: "en" },
                     themes: { darkMode: dark }, callService: async () => {},
                     callWS: async (msg) => (msg.type === "recorder/statistics_during_period" && hass.mockStatistics) ||
                       (msg.type === "call_service" && msg.service === "get_image_url" && hass.mockVolvoImage && { response: { images: [{ type: "exterior_front_left", url: hass.mockVolvoImage }] } }) || ({}), ...hass };
         document.getElementById("root").appendChild(el);
       },
-      { type: s.type, config: s.config || {}, hass: { ...hass, ...(s.hass || {}) }, dark: s.theme === "dark" }
+      { type: s.type, config: s.config || {}, setup: s.setup, hass: { ...hass, ...(s.hass || {}) }, dark: s.theme === "dark" }
     );
     if (s.after) await s.after(page);
     if (s.type === "renault-map-card") {
@@ -188,7 +215,7 @@ export async function render(shots, { icons = {}, hass = {}, extra = "" } = {}) 
       }
       await page.waitForTimeout(800);
     }
-    if (errors.length) throw new Error(`Map screenshots not made, OpenStreetMap tiles unreachable: ${errors[0]}`);
+    if (errors.length) throw new Error(`Screenshots not made, map tiles or drawings unreachable: ${errors[0]}`);
     await page.waitForTimeout(400);
     if (s.gif) {
       await (s.record || leaseGif)(page, s);
@@ -395,12 +422,8 @@ for (const [pos, v] of [["front_left", "2.5"], ["front_right", "2.5"], ["rear_le
 }
 R("button.espace_sound_horn", "start_horn", "unknown", { friendly_name: "Espace Sound horn" });
 R("button.espace_flash_lights", "start_lights", "unknown", { friendly_name: "Espace Flash lights" });
-// Renault Picture sensors: the MyRenault photo of each car (scripts/pictures holds the renders Renault returns).
-const photo = (device, name) => {
-  const url = `${ORIGIN}/pictures/${device}.webp`;
-  add(device, "renault_picture", `sensor.${device}_picture`, undefined, "available", { picture_large: url, entity_picture: url, friendly_name: `${name} Picture` });
-};
-photo("espace", "Espace");
+// Their picture: a car of the catalogue, as chosen in the visual editor.
+const CHOSEN = { espace: { car: "renault-espace" }, captur: { car: "renault-captur", paint: "#335688" } };
 const C = (...a) => add("captur", "renault", ...a);
 C("sensor.captur_mileage", "mileage", "12804", { device_class: "distance", state_class: "total_increasing", unit_of_measurement: "km" });
 C("sensor.captur_battery_level", "battery_level", "78", { device_class: "battery", unit_of_measurement: "%" });
@@ -411,7 +434,6 @@ C("binary_sensor.captur_charging", "charging", "on", { device_class: "battery_ch
 C("sensor.captur_charging_remaining_time", "charging_remaining_time", "45", { device_class: "duration", unit_of_measurement: "min" });
 C("device_tracker.captur_location", "location", "home", { latitude: 48.11, longitude: -1.68, friendly_name: "Captur Location" });
 C("sensor.captur_location_last_activity", "location_last_activity", new Date(NOW - 12 * 60000).toISOString(), { device_class: "timestamp" });
-photo("captur", "Captur");
 // Mock Teslemetry (Tesla Model 3): no picture from the integration, the Tesla logo in the header, and an extra
 // button of the user's own (a wallbox switch) after the car's buttons.
 const T = (...a) => add("tesla", "teslemetry", ...a);
@@ -592,7 +614,7 @@ const leaseHass = { mockStatistics: { "sensor.espace_mileage": rows } };
 // Map card: the Captur charging at home, the Espace parked in town, the Model 3 in the centre (vehicles of two
 // brands: the car icon in the header). OpenStreetMap raster tiles (like
 // map_style: osm) from scripts/tiles; the positions stay inside the area those tiles cover.
-const MAP_CONFIG = { devices: ["espace", "captur", "tesla"], zoom: 13, map_style: "custom", tile_url: `${ORIGIN}/tiles/{z}/{x}/{y}.png`, tile_attribution: "&copy; OpenStreetMap contributors" };
+const MAP_CONFIG = { pictures: CHOSEN, devices: ["espace", "captur", "tesla"], zoom: 13, map_style: "custom", tile_url: `${ORIGIN}/tiles/{z}/{x}/{y}.png`, tile_attribution: "&copy; OpenStreetMap contributors" };
 const mapHass = {
   states: {
     ...states,
@@ -635,8 +657,20 @@ const bikeHass = (o = {}) => {
 const bikeConfig = { device_id: "bike", entities: { alarm: "switch.garage_alarm" } };
 const bikeRiding = { ...bikeConfig, range_modes: "open", destinations: [{ name: "Work", icon: "mdi:briefcase", distance: 12.4 }, { name: "Family", icon: "mdi:home-heart", distance: 38 }] };
 
+// The visual editor's picture part, opened on the catalogue.
+const openCatalogue = async (page) => {
+  const picker = page.locator("vehicle-picture-picker");
+  await picker.locator('[data-act="open"]').click();
+  await picker.locator(".paints").waitFor();
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => document.querySelector("vehicle-picture-picker").shadowRoot.activeElement?.blur());
+  await page.waitForTimeout(1500); // the drawings in sight
+};
+
 await render(
   [
+    ...["light", "dark"].map((theme) => ({ file: `catalogue${theme === "dark" ? "-dark" : ""}`, type: "vehicle-picture-picker", theme, width: 460, after: openCatalogue,
+      setup: { lang: "en", name: "Captur", device: { id: "captur", manufacturer: "Renault", model: "Captur ii" }, value: CHOSEN.captur } })),
     ...["light", "dark"].flatMap((theme) => {
       const d = theme === "dark" ? "-dark" : "";
       return [
@@ -649,15 +683,15 @@ await render(
         { file: `bike-alert${d}`, gif: true, record: bikeGif, type: "vehicle-mini-card", theme, width: 280, config: bikeConfig, hass: bikeHass({ theft: true }) },
       ];
     }),
-    { file: "espace", type: "vehicle-card", theme: "light", width: 460, config: { plate_department: "35" } },
-    { file: "espace-dark", type: "vehicle-card", theme: "dark", width: 460, config: { plate_department: "35" } },
+    { file: "espace", type: "vehicle-card", theme: "light", width: 460, config: { ...CHOSEN.espace, plate_department: "35" } },
+    { file: "espace-dark", type: "vehicle-card", theme: "dark", width: 460, config: { ...CHOSEN.espace, plate_department: "35" } },
     { file: "lease", type: "vehicle-card", theme: "light", width: 460, config: { plate_department: "35", show_image: false, show_data_plan: false, show_actions: false, show_location: false, expand_lease: true, lease }, hass: leaseHass },
     { file: "lease-dark", type: "vehicle-card", theme: "dark", width: 460, config: { plate_department: "35", show_image: false, show_data_plan: false, show_actions: false, show_location: false, expand_lease: true, lease }, hass: leaseHass },
     { file: "lease", gif: true, type: "vehicle-card", theme: "light", width: 460, config: { plate_department: "35", show_image: false, show_data_plan: false, show_actions: false, show_location: false, lease }, hass: leaseHass },
     { file: "lease-dark", gif: true, type: "vehicle-card", theme: "dark", width: 460, config: { plate_department: "35", show_image: false, show_data_plan: false, show_actions: false, show_location: false, lease }, hass: leaseHass },
     ...["light", "dark"].map((theme) => ({ file: `freshness${theme === "dark" ? "-dark" : ""}`, type: "vehicle-card", theme, width: 460, config: { device_id: "id4", freshness: true, show_actions: false }, hass: freshHass })),
-    { file: "captur", type: "vehicle-card", theme: "light", width: 460, config: { device_id: "captur", plate_department: "35", show_data_plan: false } },
-    { file: "captur-dark", type: "vehicle-card", theme: "dark", width: 460, config: { device_id: "captur", plate_department: "35", show_data_plan: false } },
+    { file: "captur", type: "vehicle-card", theme: "light", width: 460, config: { ...CHOSEN.captur, device_id: "captur", plate_department: "35", show_data_plan: false } },
+    { file: "captur-dark", type: "vehicle-card", theme: "dark", width: 460, config: { ...CHOSEN.captur, device_id: "captur", plate_department: "35", show_data_plan: false } },
     { file: "tesla", type: "vehicle-card", theme: "light", width: 460, config: { ...brandConfig("tesla"), buttons: ["switch.wallbox_pause_resume"] } },
     { file: "tesla-dark", type: "vehicle-card", theme: "dark", width: 460, config: { ...brandConfig("tesla"), buttons: ["switch.wallbox_pause_resume"] } },
     { file: "mini-tesla", type: "vehicle-mini-card", theme: "light", width: 280, config: brandConfig("tesla") },
@@ -677,14 +711,14 @@ await render(
     // A plate of another country (plate_country): Luxembourg's, yellow with its EU band.
     ...["light", "dark"].map((theme) => ({
       file: theme === "dark" ? "plate-country-dark" : "plate-country", type: "vehicle-card", theme, width: 460,
-      config: { device_id: "captur", plate: "AB1234", plate_country: "L", show_data_plan: false, show_actions: false, show_location: false },
+      config: { ...CHOSEN.captur, device_id: "captur", plate: "AB1234", plate_country: "L", show_data_plan: false, show_actions: false, show_location: false },
     })),
-    { file: "mini", type: "vehicle-mini-card", theme: "light", width: 280, config: { device_id: "captur" } },
-    { file: "mini-dark", type: "vehicle-mini-card", theme: "dark", width: 280, config: { device_id: "captur" } },
+    { file: "mini", type: "vehicle-mini-card", theme: "light", width: 280, config: { ...CHOSEN.captur, device_id: "captur" } },
+    { file: "mini-dark", type: "vehicle-mini-card", theme: "dark", width: 280, config: { ...CHOSEN.captur, device_id: "captur" } },
     // The mini card expanded with its top right button: the full card, at the full card's width.
     ...["light", "dark"].map((theme) => ({
       file: theme === "dark" ? "mini-zoom-dark" : "mini-zoom", type: "vehicle-mini-card", theme, width: 460,
-      config: { device_id: "captur", plate_department: "35", show_data_plan: false },
+      config: { ...CHOSEN.captur, device_id: "captur", plate_department: "35", show_data_plan: false },
       after: (page) => page.evaluate(() => {
         const root = document.querySelector("vehicle-mini-card").shadowRoot;
         root.querySelector(".zoom").click();

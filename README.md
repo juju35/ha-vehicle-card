@@ -7,6 +7,7 @@
 [![Lint](https://github.com/juju35/ha-vehicle-card/actions/workflows/lint.yml/badge.svg)](https://github.com/juju35/ha-vehicle-card/actions/workflows/lint.yml)
 [![Release](https://img.shields.io/github/v/release/juju35/ha-vehicle-card)](https://github.com/juju35/ha-vehicle-card/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/juju35/ha-vehicle-card/blob/main/LICENSE)
+[![jsDelivr](https://data.jsdelivr.com/v1/package/gh/juju35/vehicle-images/badge)](https://www.jsdelivr.com/package/gh/juju35/vehicle-images)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/julienstep9)
 <!-- ha-marketplace:exclude-end -->
 
@@ -92,7 +93,8 @@ Pick the vehicle, the card finds all its entities by itself, whatever the integr
 - Visual editor in the dashboard UI (no YAML needed)
 - English, French, German, Spanish, Serbian (Cyrillic and Latin), Italian, Dutch, European Portuguese, Polish, Romanian, Danish, Swedish, Bulgarian, Russian, Ukrainian, Hungarian, Slovak, Czech, Slovenian, Latvian and Greek, follows the Home Assistant language
 - Light and dark theme compatible
-- Ready for the Marketplace, no CDN: the map libraries ship with the card
+- **Catalogue of 456 cars** in their factory paints ([details](#vehicle-picture)), for the cars whose integration gives no picture
+- Ready for the Marketplace: the map libraries ship with the card. Only the drawings of the catalogue come from a CDN (jsDelivr), and only once you choose one
 
 **Mini card** (`custom:vehicle-mini-card`)
 
@@ -188,15 +190,32 @@ The card shows the picture of your vehicle automatically, with nothing to set up
 - Volkswagen group (vag_connect), Uconnect: the integration's `image` entity of the car (Kia / Hyundai's surround view cameras are skipped)
 - Stellantis Vehicles, Toyota: the picture of the vehicle's `device_tracker`
 
-Without one, the card shows the brand's logo next to the name.
+Without one, the card shows the brand's logo next to the name, or the picture you choose.
 
-For another model, or to use your own photo, give the card any image, ideally a PNG or WebP with a transparent background. Put it in `/config/www/renault/` and use `/local/renault/<file>`:
+#### A car of the catalogue
+
+The **picture** part of the visual editor offers 456 cars from 38 brands, each in its factory paints or in any other colour. The model your device looks like comes first; nothing is chosen for you. [Browse the catalogue](https://juju35.github.io/vehicle-images/), or [ask for a missing model](https://github.com/juju35/vehicle-images/issues/new?template=model_request.yml).
+
+| Light | Dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/catalogue.png" alt="Catalogue in the visual editor" width="387"> | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/catalogue-dark.png" alt="Catalogue in the visual editor, dark theme" width="387"> |
+
+```yaml
+car: renault-espace
+paint: "#1e3f6d"   # optional: the drawing's own paint by default
+```
+
+The drawings are in [juju35/vehicle-images](https://github.com/juju35/vehicle-images) and served by [jsDelivr](https://www.jsdelivr.com): the card loads the one it shows, the browser then keeps it. Without internet access the integration's picture is shown instead. A dashboard that uses no `car` never contacts jsDelivr.
+
+#### Your own picture
+
+In the visual editor, **My picture** sends a file to Home Assistant, which keeps it. In YAML, give the card any image, ideally a PNG or WebP with a transparent background. Put it in `/config/www/renault/` and use `/local/renault/<file>`:
 
 ```yaml
 image: /local/renault/clio.png
 ```
 
-Your `image` takes priority over the integration's picture. `image_height` sets the picture's height in pixels (150 by default), for example `image_height: 220` for a bigger car or `90` for a smaller one. With no picture, or with `show_image: false`, the card shows only the brand's logo next to the name (or a car icon with `show_logo: false`, or for a brand without a logo).
+`image` takes priority over `car`, and `car` over the integration's picture. `image_height` sets the picture's height in pixels (150 by default), for example `image_height: 220` for a bigger car or `90` for a smaller one. With no picture, or with `show_image: false`, the card shows only the brand's logo next to the name (or a car icon with `show_logo: false`, or for a brand without a logo).
 
 ### Lease tracking (LOA)
 
@@ -530,7 +549,9 @@ entities:
 | `illustration_theme` | ❌ | `auto` | `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
 | `show_title` | ❌ | `true` | Show the title (the name) in the header, e.g. `false` when the card sits under a section heading |
 | `show_subtitle` | ❌ | `true` | Show the subtitle under the title (the time left or range on the illustrated header, else the model; the status is a pill after the title); a model that only repeats the name is never shown twice |
-| `image` | ❌ | Auto | Picture URL; overrides the integration's picture |
+| `image` | ❌ | Auto | Picture URL; overrides `car` and the integration's picture |
+| `car` | ❌ | — | Car of the [catalogue](#a-car-of-the-catalogue), for example `renault-espace`; overrides the integration's picture |
+| `paint` | ❌ | The drawing's own | Paint of `car`, as a hex code between quotes (`"#1e3f6d"`) |
 | `show_logo` | ❌ | `true` | Show the brand's logo next to the name (follows the theme text colour) |
 | `show_image` | ❌ | `true` | Show the vehicle picture |
 | `image_height` | ❌ | `150` | Maximum height of the vehicle picture, in pixels (full card; the mini card keeps its compact picture) |
@@ -612,6 +633,7 @@ height: 400
 | `show_home` | ❌ | `true` | Home marker |
 | `show_name` | ❌ | `true` | Vehicle name on the markers |
 | `show_picture` | ❌ | `true` | Vehicle picture on the markers and in the popup: the one the integration gives, else the `entity_picture` of its device tracker (which you can set with [customize](https://www.home-assistant.io/docs/configuration/customizing-devices/)) |
+| `pictures` | ❌ | — | Picture of each vehicle, by device ID: a car of the [catalogue](#a-car-of-the-catalogue) (`car`, `paint`) or a URL (`image`). In the visual editor, one part per vehicle |
 | `show_fullscreen` | ❌ | `true` | Full screen button under the zoom buttons, at the bottom right of the map (on iPhone the card fills the screen) |
 | `language` | ❌ | Auto | Force language: `en`, `fr`, `de`, `es`, `sr`, `sr-Latn`, `it`, `nl`, `pt`, `pl`, `ro`, `da`, `sv`, `bg`, `ru`, `uk`, `hu`, `sk`, `cs`, `sl`, `lv` or `el` (auto-detects from HA settings) |
 
@@ -754,7 +776,7 @@ The map card has the vehicle card's illustrated header. With vehicles of two bra
 
 ### Pictures
 
-The pictures of the screenshots are the makers' renders (MyRenault for the Renault cars), used only in this README to illustrate the cards.
+The Renault cars of the screenshots are drawings of the [catalogue](#a-car-of-the-catalogue); the other pictures are the makers' renders, used only in this README to illustrate the cards.
 
 ## Migrating from ha-renault-card
 
