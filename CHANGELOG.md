@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.18.0 - 2026-12-28
+
+### Features
+- **Catalogue of 456 cars** from 38 brands, in their factory paints or any other colour: `car` and `paint` on the vehicle and mini cards, `pictures` (per vehicle) on the map card. The drawings are served by jsDelivr and loaded only when a car is chosen; without a choice nothing changes, the integration's picture is still shown.
+- **Visual editor reworked**: the vehicle's picture has its own part (the integration's picture, the catalogue with search, brands and paints, or your own file, kept by Home Assistant), and the other options are in folded sections. Same options, same YAML. The map card's editor has one picture part per vehicle.
+
 ## 3.17.4 - 2026-12-27
 
 ### Fixes

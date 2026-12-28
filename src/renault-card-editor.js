@@ -2,7 +2,7 @@
 // Creates the editor's ha-form once (shared by both editors).
 import { pickerDefine } from "./card-picker.js";
 import { rnCurrencySymbol, rnIntlLang, rnPickerLang, rnResolveLang, rnT } from "./i18n-helpers.js";
-import { RN_LANGUAGE_FIELD, RN_OVERRIDABLE, RN_PLATFORMS } from "./entity-discovery.js";
+import { RN_LANGUAGE_FIELD, RN_OVERRIDABLE, RN_PLATFORMS, rnPhotoEntity, rnPhotoUrl, rnVehicles, rnVolvoPicture } from "./entity-discovery.js";
 import { RN_SEVERITY } from "./lease-tracking.js";
 import { RN_LEASE_FIGS, RN_TILES } from "./renault-card.js";
 import { RenaultCard } from "./illustrated-header.js";
@@ -14,6 +14,11 @@ export function rnEnsureForm(editor) {
   editor._form = document.createElement('ha-form');
   editor._form.addEventListener('value-changed', (ev) => editor._valueChanged(ev));
   editor.appendChild(editor._form);
+}
+
+// The options of a vehicle's picture: an address, or a car of the catalogue and its paint.
+export function rnPictureOf(o) {
+  return o?.image ? { image: o.image } : o?.car ? Object.assign({ car: o.car }, o.paint != null && { paint: o.paint }) : {};
 }
 
 export var RN_EDITOR_DEFAULTS = { profile: 'auto', range_modes: 'folded', rides: 'folded', illustration: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_logo: true, show_image: true, show_plate: true, show_chips: true, show_location: true, show_actions: true, show_data_plan: true, low_range: 100, driving_timeout: 5, freshness: false, freshness_max_age: 24, expand_lease: false, show_lease_margin: true, plate_country: 'F' };
@@ -38,6 +43,8 @@ export class RenaultCardEditor extends HTMLElement {
     this._hass = hass;
     if (this._form && prevLang === (hass?.language)) {
       this._form.hass = hass;
+      this._top.hass = hass;
+      this._setupPicker();
     } else {
       this._render();
     }
@@ -57,115 +64,141 @@ export class RenaultCardEditor extends HTMLElement {
     return [];
   }
 
-  _schema() {
+  // The vehicle and its name, on top; its picture has its own part of the editor, right after them (_picker).
+  _topSchema() {
+    return [
+      { name: 'device_id', selector: { device: { entity: RN_VEHICLE_FILTER } } },
+      { name: 'name', selector: { text: {} } },
+    ];
+  }
+
+  // A folded section of options, kept at the top level of the YAML (no name of its own).
+  _section(title, icon, schema) {
+    return { type: 'expandable', name: '', title, icon, schema };
+  }
+
+  _sections() {
     var t = (k) => rnT(this._lang(), k);
     var domains = { mileage: 'sensor', fuel_autonomy: 'sensor', fuel_quantity: 'sensor', battery_level: 'sensor',
       battery_autonomy: 'sensor', outside_temperature: 'sensor', location: 'device_tracker' };
     return [
-      { name: 'device_id', selector: { device: { entity: RN_VEHICLE_FILTER } } },
+      this._section(t('sec_display'), 'mdi:palette-outline', [
+        {
+          type: 'grid', name: '', schema: [
+            { name: 'illustration', selector: { boolean: {} } },
+            { name: 'illustration_theme', selector: { select: { mode: 'dropdown', options: ['auto', 'day', 'night'].map((v) => ({ value: v, label: t(`theme_${v}`) })) } } },
+          ],
+        },
+        {
+          type: 'grid', name: '', schema: [
+            { name: 'show_title', selector: { boolean: {} } },
+            { name: 'show_subtitle', selector: { boolean: {} } },
+            { name: 'show_logo', selector: { boolean: {} } },
+            { name: 'show_image', selector: { boolean: {} } },
+            { name: 'show_chips', selector: { boolean: {} } },
+            { name: 'show_location', selector: { boolean: {} } },
+            { name: 'flat', selector: { boolean: {} } },
+            ...this._ownSwitches(),
+          ],
+        },
+        { name: 'image_height', selector: { number: { min: 40, max: 400, step: 10, mode: 'box', unit_of_measurement: 'px' } } },
+      ]),
+      this._section(t('ed_tiles'), 'mdi:view-grid-outline', [
+        { name: 'tiles', selector: { select: { multiple: true, mode: 'list', options: RN_TILES.map((x) => ({ value: x[0], label: t(x[1]) })) } } },
+        // extra_tiles in the editor while it is a list of entity IDs; with names or icons (objects) it is YAML only.
+        ...((this._config?.extra_tiles || []).every((x) => typeof x === 'string') ? [{ name: 'extra_tiles', selector: { entity: { multiple: true } } }] : []),
+        {
+          type: 'grid', name: '', schema: [
+            { name: 'freshness', selector: { boolean: {} } },
+            { name: 'freshness_max_age', selector: { number: { min: 1, max: 720, step: 1, mode: 'box', unit_of_measurement: 'h' } } },
+          ],
+        },
+      ]),
+      this._section(t('ed_show_plate'), 'mdi:card-text-outline', [
+        { name: 'show_plate', selector: { boolean: {} } },
+        {
+          type: 'grid', name: '', schema: [
+            { name: 'plate_country', selector: { select: { mode: 'dropdown', custom_value: true, options: this._plateCountries() } } },
+            { name: 'plate', selector: { text: {} } },
+            ...(rnPlateCountry(this._config?.plate_country) === 'F' ? [{ name: 'plate_department', selector: { text: {} } }] : []),
+          ],
+        },
+      ]),
+      this._section(t('sec_limits'), 'mdi:gauge', [
+        {
+          type: 'grid', name: '', schema: [
+            { name: 'fuel_tank_capacity', selector: { number: { min: 0, max: 150, step: 1, mode: 'box', unit_of_measurement: 'L' } } },
+            { name: 'low_range', selector: { number: { min: 0, max: 500, step: 10, mode: 'box', unit_of_measurement: 'km' } } },
+            { name: 'driving_timeout', selector: { number: { min: 0, max: 60, step: 1, mode: 'box', unit_of_measurement: 'min' } } },
+            { name: 'low_tyre_pressure', selector: { number: { min: 0, max: 5, step: 0.1, mode: 'box', unit_of_measurement: 'bar' } } },
+          ],
+        },
+        ...['battery_severity', 'fuel_severity'].filter((k) => !Array.isArray(this._config?.[k])).map((k) => ({
+          type: 'expandable', name: k, title: t(`ed_${k}`), flatten: false, icon: k === 'fuel_severity' ? 'mdi:gas-station' : 'mdi:battery-high',
+          schema: [{ type: 'grid', name: '', schema: RN_SEVERITY.map((x) => ({ name: x[0], selector: { number: { min: 0, max: 100, step: 1, mode: 'box', unit_of_measurement: '%' } } })) }],
+        })),
+      ]),
+      this._section(t('sec_actions'), 'mdi:gesture-tap-button', [
+        { name: 'show_actions', selector: { boolean: {} } },
+        { name: 'buttons', selector: { entity: { multiple: true, domain: ['button', 'input_button', 'switch', 'input_boolean', 'script', 'scene', 'automation', 'lock', 'climate', 'light', 'fan', 'cover'] } } },
+        {
+          type: 'grid', name: '', schema: [
+            { name: 'tap_action', selector: { ui_action: { default_action: 'more-info' } } },
+            { name: 'hold_action', selector: { ui_action: { default_action: 'none' } } },
+          ],
+        },
+      ]),
+      this._section(t('ed_lease'), 'mdi:file-sign', [
+        {
+          // Named: its fields are written under `lease`. One column, its rows have their own grids.
+          type: 'grid', name: 'lease', flatten: false, column_min_width: '100%',
+          schema: [
+            { name: 'start_date', selector: { date: {} } },
+            {
+              type: 'grid', name: '', schema: [
+                { name: 'duration', selector: { number: { min: 1, max: 120, step: 1, mode: 'box', unit_of_measurement: t('ed_duration_unit') } } },
+                { name: 'km_per_year', selector: { number: { min: 0, max: 100000, step: 1000, mode: 'box', unit_of_measurement: 'km' } } },
+              ],
+            },
+            {
+              type: 'grid', name: '', schema: [
+                { name: 'start_mileage', selector: { number: { min: 0, max: 1000000, step: 1, mode: 'box', unit_of_measurement: 'km' } } },
+                { name: 'extra_km_cost', selector: { number: { min: 0, max: 5, step: 0.01, mode: 'box', unit_of_measurement: `${rnCurrencySymbol(rnIntlLang(RnI18n, this._lang(), this._hass), this._hass?.config?.currency || 'EUR')}/km` } } },
+              ],
+            },
+            {
+              name: 'forecast', selector: { select: { mode: 'dropdown', options: [
+                { value: 'contract', label: t('forecast_contract') }, { value: '90', label: t('forecast_90') }, { value: '30', label: t('forecast_30') },
+              ] } },
+            },
+          ],
+        },
+        { name: 'lease_figs', selector: { select: { multiple: true, mode: 'list', options: RN_LEASE_FIGS.map((x) => ({ value: x[0], label: t(x[1]) })) } } },
+        {
+          type: 'grid', name: '', schema: [
+            { name: 'expand_lease', selector: { boolean: {} } },
+            { name: 'show_lease_margin', selector: { boolean: {} } },
+          ],
+        },
+      ]),
+      this._section(t('data_plan'), 'mdi:access-point-network', [
+        { name: 'show_data_plan', selector: { boolean: {} } },
+        { name: 'data_plan_device_id', selector: { device: { integration: 'orange_internet_on_the_move' } } },
+      ]),
+      this._section(t('profile_bike'), 'mdi:bicycle-electric', [
+        { name: 'profile', selector: { select: { mode: 'dropdown', options: ['auto', 'car', 'bike'].map((v) => ({ value: v, label: t(`profile_${v}`) })) } } },
+        { type: 'grid', name: '', schema: ['range_modes', 'rides'].map((name) => ({ name, selector: { select: { mode: 'dropdown', options: ['folded', 'open', 'none'].map((v) => ({ value: v, label: t(`fold_${v}`) })) } } })) },
+      ]),
       {
-        type: 'grid', name: '', schema: [
-          { name: 'name', selector: { text: {} } },
-          { name: 'image', selector: { text: {} } },
-        ],
-      },
-      {
-        type: 'grid', name: '', schema: [
-          { name: 'fuel_tank_capacity', selector: { number: { min: 0, max: 150, step: 1, mode: 'box', unit_of_measurement: 'L' } } },
-          { name: 'low_range', selector: { number: { min: 0, max: 500, step: 10, mode: 'box', unit_of_measurement: 'km' } } },
-          { name: 'driving_timeout', selector: { number: { min: 0, max: 60, step: 1, mode: 'box', unit_of_measurement: 'min' } } },
-          { name: 'low_tyre_pressure', selector: { number: { min: 0, max: 5, step: 0.1, mode: 'box', unit_of_measurement: 'bar' } } },
-        ],
-      },
-      {
-        type: 'grid', name: '', schema: [
-          { name: 'illustration', selector: { boolean: {} } },
-          { name: 'illustration_theme', selector: { select: { mode: 'dropdown', options: ['auto', 'day', 'night'].map((v) => ({ value: v, label: t(`theme_${v}`) })) } } },
-        ],
-      },
-      {
-        type: 'grid', name: '', schema: [
-          { name: 'freshness', selector: { boolean: {} } },
-          { name: 'freshness_max_age', selector: { number: { min: 1, max: 720, step: 1, mode: 'box', unit_of_measurement: 'h' } } },
-        ],
-      },
-      {
-        type: 'grid', name: '', schema: [
-          { name: 'show_title', selector: { boolean: {} } },
-          { name: 'show_subtitle', selector: { boolean: {} } },
-          { name: 'show_logo', selector: { boolean: {} } },
-          { name: 'show_image', selector: { boolean: {} } },
-          { name: 'show_plate', selector: { boolean: {} } },
-          { name: 'show_chips', selector: { boolean: {} } },
-          { name: 'show_location', selector: { boolean: {} } },
-          { name: 'show_actions', selector: { boolean: {} } },
-          { name: 'show_data_plan', selector: { boolean: {} } },
-          { name: 'expand_lease', selector: { boolean: {} } },
-          { name: 'show_lease_margin', selector: { boolean: {} } },
-          { name: 'flat', selector: { boolean: {} } },
-          ...this._ownSwitches(),
-        ],
-      },
-      { name: 'tiles', selector: { select: { multiple: true, mode: 'list', options: RN_TILES.map((x) => ({ value: x[0], label: t(x[1]) })) } } },
-      // extra_tiles in the editor while it is a list of entity IDs; with names or icons (objects) it is YAML only.
-      ...((this._config?.extra_tiles || []).every((x) => typeof x === 'string') ? [{ name: 'extra_tiles', selector: { entity: { multiple: true } } }] : []),
-      { name: 'lease_figs', selector: { select: { multiple: true, mode: 'list', options: RN_LEASE_FIGS.map((x) => ({ value: x[0], label: t(x[1]) })) } } },
-      {
-        type: 'grid', name: '', schema: [
-          { name: 'tap_action', selector: { ui_action: { default_action: 'more-info' } } },
-          { name: 'hold_action', selector: { ui_action: { default_action: 'none' } } },
-        ],
-      },
-      ...['battery_severity', 'fuel_severity'].filter((k) => !Array.isArray(this._config?.[k])).map((k) => ({
-        type: 'expandable', name: k, title: t(`ed_${k}`), flatten: false, icon: k === 'fuel_severity' ? 'mdi:gas-station' : 'mdi:battery-high',
-        schema: [{ type: 'grid', name: '', schema: RN_SEVERITY.map((x) => ({ name: x[0], selector: { number: { min: 0, max: 100, step: 1, mode: 'box', unit_of_measurement: '%' } } })) }],
-      })),
-      { name: 'image_height', selector: { number: { min: 40, max: 400, step: 10, mode: 'box', unit_of_measurement: 'px' } } },
-      { name: 'buttons', selector: { entity: { multiple: true, domain: ['button', 'input_button', 'switch', 'input_boolean', 'script', 'scene', 'automation', 'lock', 'climate', 'light', 'fan', 'cover'] } } },
-      {
-        type: 'grid', name: '', schema: [
-          { name: 'plate_country', selector: { select: { mode: 'dropdown', custom_value: true, options: this._plateCountries() } } },
-          { name: 'plate', selector: { text: {} } },
-          ...(rnPlateCountry(this._config?.plate_country) === 'F' ? [{ name: 'plate_department', selector: { text: {} } }] : []),
-        ],
-      },
-      { name: 'data_plan_device_id', selector: { device: { integration: 'orange_internet_on_the_move' } } },
-      {
-        type: 'expandable', name: 'lease', title: t('ed_lease'), flatten: false, icon: 'mdi:file-sign',
-        schema: [
-          { name: 'start_date', selector: { date: {} } },
-          {
-            type: 'grid', name: '', schema: [
-              { name: 'duration', selector: { number: { min: 1, max: 120, step: 1, mode: 'box', unit_of_measurement: t('ed_duration_unit') } } },
-              { name: 'km_per_year', selector: { number: { min: 0, max: 100000, step: 1000, mode: 'box', unit_of_measurement: 'km' } } },
-            ],
-          },
-          {
-            type: 'grid', name: '', schema: [
-              { name: 'start_mileage', selector: { number: { min: 0, max: 1000000, step: 1, mode: 'box', unit_of_measurement: 'km' } } },
-              { name: 'extra_km_cost', selector: { number: { min: 0, max: 5, step: 0.01, mode: 'box', unit_of_measurement: `${rnCurrencySymbol(rnIntlLang(RnI18n, this._lang(), this._hass), this._hass?.config?.currency || 'EUR')}/km` } } },
-            ],
-          },
-          {
-            name: 'forecast', selector: { select: { mode: 'dropdown', options: [
-              { value: 'contract', label: t('forecast_contract') }, { value: '90', label: t('forecast_90') }, { value: '30', label: t('forecast_30') },
-            ] } },
-          },
-        ],
-      },
-      {
-        type: 'expandable', name: '', title: t('profile_bike'), icon: 'mdi:bicycle-electric',
-        schema: [
-          { name: 'profile', selector: { select: { mode: 'dropdown', options: ['auto', 'car', 'bike'].map((v) => ({ value: v, label: t(`profile_${v}`) })) } } },
-          { type: 'grid', name: '', schema: ['range_modes', 'rides'].map((name) => ({ name, selector: { select: { mode: 'dropdown', options: ['folded', 'open', 'none'].map((v) => ({ value: v, label: t(`fold_${v}`) })) } } })) },
-        ],
-      },
-      RN_LANGUAGE_FIELD,
-      {
-        type: 'expandable', name: 'entities', title: t('ed_entities'), flatten: false,
+        type: 'expandable', name: 'entities', title: t('ed_entities'), icon: 'mdi:tune', flatten: false,
         schema: RN_OVERRIDABLE.map((r) => ({ name: r, selector: { entity: r === 'outside_temperature' ? { domain: 'sensor', device_class: 'temperature' } : { domain: domains[r] } } })),
       },
+      RN_LANGUAGE_FIELD,
     ];
+  }
+
+  _schema() {
+    return this._topSchema().concat(this._sections());
   }
 
   // plate_country: each country's sign and its name in the user's language, then the plate with no band.
@@ -179,10 +212,11 @@ export class RenaultCardEditor extends HTMLElement {
 
   _render() {
     if (!this._config || !this._hass) return;
+    this._build();
     rnEnsureForm(this);
     var lang = this._lang();
     this._form.hass = this._hass;
-    this._form.schema = this._schema();
+    this._form.schema = this._sections();
     this._form.computeLabel = (s) => (RN_BIKE_LABELS[s.name] ? rnT(lang, RN_BIKE_LABELS[s.name]) : RN_OVERRIDABLE.indexOf(s.name) >= 0 ? rnT(lang, `en_${s.name}`) : rnT(lang, `ed_${s.name}`));
     this._form.computeHelper = (s) => {
       var key = `ed_${s.name}_helper`;
@@ -194,6 +228,41 @@ export class RenaultCardEditor extends HTMLElement {
     if (!Array.isArray(data.lease_figs)) data.lease_figs = RN_LEASE_FIGS.map((x) => x[0]);
     if (data.lease) data.lease = Object.assign({}, data.lease, { forecast: data.lease.forecast ? String(data.lease.forecast) : 'contract' });
     this._form.data = data;
+    this._top.hass = this._hass;
+    this._top.schema = this._topSchema();
+    this._top.computeLabel = this._form.computeLabel;
+    this._top.computeHelper = this._form.computeHelper;
+    this._top.data = data;
+    this._setupPicker();
+  }
+
+  // The vehicle and its name, its picture, then the form with everything else.
+  _build() {
+    if (this._top) return;
+    this._top = document.createElement('ha-form');
+    this._top.addEventListener('value-changed', (ev) => this._valueChanged(ev));
+    this._picker = document.createElement('vehicle-picture-picker');
+    this._picker.style.margin = '16px 0';
+    this._picker.addEventListener('picture-changed', (ev) => {
+      ev.stopPropagation();
+      var value = Object.assign({}, this._config);
+      ['image', 'car', 'paint'].forEach((k) => { delete value[k]; });
+      this._send(Object.assign(value, ev.detail.value));
+    });
+    this.append(this._top, this._picker);
+  }
+
+  _setupPicker() {
+    var c = this._config, id = c.device_id || (c.entity && this._hass.entities?.[c.entity]?.device_id) || rnVehicles(this._hass)[0];
+    var device = this._hass.devices?.[id];
+    var auto = rnPhotoUrl(this._hass, rnPhotoEntity(this._hass, id)) || (this._hass.entities && Object.values(this._hass.entities).some((e) => e.device_id === id && e.platform === 'volvo') ? rnVolvoPicture(this._hass, device, () => this._setupPicker()) : null);
+    this._picker.hass = this._hass;
+    this._picker.setup?.({ lang: this._lang(), device, auto, name: c.name || device?.name_by_user || device?.name, value: rnPictureOf(c) });
+  }
+
+  _send(value) {
+    this._config = value;
+    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: value }, bubbles: true, composed: true }));
   }
 
   _valueChanged(ev) {
@@ -234,8 +303,7 @@ export class RenaultCardEditor extends HTMLElement {
     // The department band is French only: a plate of another country drops it.
     if (rnPlateCountry(value.plate_country) !== 'F') delete value.plate_department;
     if (this._config.type) value = Object.assign({ type: this._config.type }, value);
-    this._config = value;
-    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: value }, bubbles: true, composed: true }));
+    this._send(value);
   }
 }
 
