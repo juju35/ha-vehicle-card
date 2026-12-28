@@ -670,7 +670,7 @@ const openCatalogue = async (page) => {
 await render(
   [
     ...["light", "dark"].map((theme) => ({ file: `catalogue${theme === "dark" ? "-dark" : ""}`, type: "vehicle-picture-picker", theme, width: 460, after: openCatalogue,
-      setup: { lang: "en", name: "Captur", device: { id: "captur", manufacturer: "Renault", model: "Captur ii" }, value: CHOSEN.captur } })),
+      setup: { lang: "en", name: "Captur", device: { id: "captur", manufacturer: "Renault", model: "Captur ii" }, value: { car: CHOSEN.captur.model, paint: CHOSEN.captur.paint } } })),
     ...["light", "dark"].flatMap((theme) => {
       const d = theme === "dark" ? "-dark" : "";
       return [
