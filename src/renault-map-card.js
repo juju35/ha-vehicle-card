@@ -3,7 +3,7 @@
 // only the map tiles come from the network. Same base maps as ha-carburants-france.
 import { RENAULT_CARD_VERSION, RN_LEAFLET_CSS, RN_RENAULT_LOGO, pickerDefine } from "./card-picker.js";
 import { rnEsc, rnIntlLang, rnRelative, rnResolveLang, rnT } from "./i18n-helpers.js";
-import { RN_LANGUAGE_FIELD, RN_ROLES, rnBrandHtml, rnBrandKey, rnDeviceEntities, rnFindRole, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnRetryPictures, rnStateless, rnStillStateless, rnVehicles, rnWatchPictures } from "./entity-discovery.js";
+import { RN_LANGUAGE_FIELD, RN_ROLES, rnBrandHtml, rnBrandKey, rnCharging, rnDeviceEntities, rnFindRole, rnFuelShare, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnRetryPictures, rnShared, rnStateless, rnStillStateless, rnVehicles, rnWatchPictures } from "./entity-discovery.js";
 import { RN_BIKE_ROLES, rnIsBike } from "./bike.js";
 import { rnInk } from "./lease-tracking.js";
 import { RN_NO_VALUE, RN_PILL_STYLE, RN_SCENE_STYLE, RenaultCard, rnIsNight, rnMorph, rnSceneSvg, rnUid } from "./illustrated-header.js";
@@ -162,7 +162,7 @@ export function rnVehicleEntities(hass, deviceId) {
   var ent = {};
   var roles = rnIsBike(hass, deviceId) ? RN_BIKE_ROLES : RN_ROLES;
   Object.keys(roles).forEach((role) => { ent[role] = rnFindRole(hass, list, roles[role]); });
-  return ent;
+  return rnShared(ent);
 }
 
 // photo: the renault_picture entity id, resolved once by the map card's discovery (walked here if omitted).
@@ -491,7 +491,7 @@ export class RenaultMapCard extends HTMLElement {
       var where = hass.formatEntityState ? hass.formatEntityState(v.tracker) : z === 'home' ? mt.home : v.tracker.state;
       var val = (id) => (id && hass.states[id] ? hass.states[id].state : null);
       var charger = null;
-      if (val(v.ent.charging) === 'on') charger = 'charging';
+      if (rnCharging(val(v.ent.charging))) charger = 'charging';
       else if (val(v.ent.plugged_in) === 'on' || val(v.ent.plugged_in) === 'off') charger = val(v.ent.plugged_in) === 'on' ? 'plugged' : 'unplugged';
       else if (v.ent.charging && RN_NO_VALUE.indexOf(String(val(v.ent.charging))) < 0 && val(v.ent.charging) != null) charger = 'unplugged';
       return { level: z === 'home' ? 'ok' : z === 'zone' ? 'active' : 'idle', pill: where, text: v.model || '', charger: charger, entity: v.ent.location };
@@ -913,6 +913,8 @@ export class RenaultMapCard extends HTMLElement {
       ['fuel_autonomy', 'fuel_autonomy'], ['fuel_quantity', 'fuel_quantity'], ['mileage', 'mileage'],
     ].map((r) => {
       var txt = this._fmt(v.ent[r[0]]);
+      var share = txt && r[0] === 'fuel_autonomy' ? rnFuelShare(v.ent, (id) => this._num(id)) : null;
+      if (share != null) txt = `${share.toLocaleString(this._intl(), { maximumFractionDigits: 0 })} ${hass.states[v.ent.fuel_autonomy].attributes.unit_of_measurement || 'km'}`;
       return txt ? `<tr><td>${rnEsc(rnT(lang, r[1]))}</td><td><b>${rnEsc(txt)}</b></td></tr>` : '';
     }).join('');
     return '<div class="popup">' +
