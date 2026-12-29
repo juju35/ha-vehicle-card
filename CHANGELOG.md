@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+- A tile whose entity becomes unavailable for a while stays in place, with a dash, instead of leaving the card: a page scrolled to its end no longer moves up. An entity without a value since the card was opened is still not shown.
+
 ## 3.21.0 - 2026-12-29
 
 ### Features

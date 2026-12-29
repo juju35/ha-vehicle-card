@@ -339,7 +339,7 @@ tile_options:
 - **recent**: its age, for example *2 hours ago*
 - **old**: *Last known · 3 days ago*, past `freshness_max_age` hours (24 by default), or as soon as the integration says that it kept the value without a new reading
 - **no date**: the integration does not say when the value was measured
-- **unavailable**: the entity has no value now; the tile stays, with a dash. Home Assistant drops the value of an unavailable entity, so the card has no last known value to show there
+- **unavailable**: the entity has no value now; the tile stays, with a dash (without `freshness`, only once it has shown a value since the card was opened). Home Assistant drops the value of an unavailable entity, so the card has no last known value to show there
 
 Hold the pointer over the age for the exact date. The card only reads entities: it never refreshes nor wakes the car for this. It never uses Home Assistant's own `last_changed` / `last_updated` either, since a restart or a poll of cached values moves them.
 
