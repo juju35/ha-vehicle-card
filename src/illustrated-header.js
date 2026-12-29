@@ -317,6 +317,7 @@ export class RenaultCard extends HTMLElement {
       });
     }
     this._sig = null;
+    this._had = null;
     this._update();
   }
 
@@ -489,8 +490,14 @@ export class RenaultCard extends HTMLElement {
 
   _avail(id) { var v = this._val(id); return v !== undefined && v !== 'unavailable' && v !== 'unknown' && v !== ''; }
 
-  // With freshness, an entity without a value keeps its tile, which says so.
-  _shown(id) { return this._avail(id) || (this._config?.freshness === true && !!this._st(id)); }
+  // With freshness, an entity without a value keeps its tile, which says so. Without it, a tile already shown stays
+  // while its entity is away, with a dash: the page gets no shorter, and one scrolled to its end does not move up.
+  _shown(id) { return this._avail(id) || (!!this._st(id) && (this._config?.freshness === true || !!this._had?.has(id))); }
+
+  // What was shown with a value since the card was set up: whether it had a bar.
+  _keep(id, bar) {
+    if (id && this._avail(id)) (this._had ||= new Map()).set(id, bar);
+  }
 
   _num(id) {
     if (!this._avail(id)) return null;
@@ -674,10 +681,13 @@ export class RenaultCard extends HTMLElement {
     if (o.name) label = String(o.name);
     if (o.icon) icon = String(o.icon);
     var fresh = rnFreshness(this, extra?.key, id);
-    if (fresh?.level === 'off') value = '—';
+    if (extra?.key) this._keep(id, extra.bar != null);
+    var away = !!this._had?.has(id) && !this._avail(id);
+    if (fresh?.level === 'off' || (away && !/^extra-/.test(extra?.key))) value = '—';
+    var bar = extra?.bar != null ? this._bar(extra.bar, this._levelColor(extra.bar, extra.key)) : away && this._had.get(id) ? this._bar(0, 'transparent') : '';
     return '<div class="tile' + (extra?.warn ? ' warn' : '') + '"' + (id ? ` data-more="${rnEsc(id)}"${extra?.key ? ` data-tile="${rnEsc(extra.key)}"` : ''} role="button" tabindex="0"` : '') + '>' +
       '<div class="tile-head"><ha-icon icon="' + rnEsc(icon) + '"></ha-icon><span class="lbl">' + rnEsc(label) + '</span></div>' +
-      '<span class="val">' + rnEsc(value) + '</span>' + (extra && extra.bar != null ? this._bar(extra.bar, this._levelColor(extra.bar, extra.key)) : '') + rnFreshHtml(this, fresh) + '</div>';
+      '<span class="val">' + rnEsc(value) + '</span>' + bar + rnFreshHtml(this, fresh) + '</div>';
   }
 
   // extra_tiles: one tile per entity, after the card's own (tiles does not hide them). Its name, without the vehicle's
@@ -922,9 +932,10 @@ export class RenaultCard extends HTMLElement {
   _tyreTile(tyres, lowTyres) {
     var reg = this._hass.entities || {};
     var vals = tyres.map((id) => {
+      this._keep(id, false);
       var pos = rnTyrePos(reg[id], id);
       return '<span class="tyre' + (lowTyres.indexOf(id) >= 0 ? ' low' : '') + '">' + (pos >= 0 ? `<span class="tpos">${rnEsc(this._t(`tyre_${pos}`))}</span> ` : '') +
-        rnEsc(this._fmtNum(Number(this._val(id)), 1)) + '</span>';
+        rnEsc(this._avail(id) ? this._fmtNum(Number(this._val(id)), 1) : '—') + '</span>';
     });
     var unit = this._st(tyres[0]).attributes.unit_of_measurement || '';
     var target = lowTyres[0] || tyres[0];
@@ -1051,7 +1062,9 @@ export class RenaultCard extends HTMLElement {
     if (this._tileOn('outside_temperature') && this._shown(ent.outside_temperature)) {
       tiles.push(this._tile(ent.outside_temperature, 'mdi:thermometer', this._t('outside_temperature'), this._fmtState(ent.outside_temperature), { key: 'outside_temperature' }));
     }
-    if (this._tileOn('tyres') && tyres.length) tiles.push(this._tyreTile(tyres, lowTyres));
+    // The tyres shown before keep their place, all away or only some.
+    var allTyres = c.freshness === true ? tyres : ent.tyres.filter((id) => this._shown(id));
+    if (this._tileOn('tyres') && allTyres.length) tiles.push(this._tyreTile(allTyres, lowTyres));
     else if (this._tileOn('tyres') && this._shown(ent.tyres[0])) tiles.push(this._tile(ent.tyres[0], 'mdi:car-tire-alert', this._t('tyres'), '', { key: 'tyres' }));
     tiles = tiles.concat(this._extraTiles(deviceName));
 
