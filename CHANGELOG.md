@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Features
+- **Charging: when it is done**, after the time left: *Charging · 45 min left · done at 13:16*, on the chip of the full and mini cards (juju35/ha-vehicle-panel#55). The end stays put between two readings of the car, and is also read from the cars that give the time itself (Tesla).
+
 ### Fixes
 - **Volkswagen group**: the engine oil level, in litres, is no longer taken for the fuel in the tank; the fuel level in % is shown again (#145). The AdBlue and the litres of the last fill-up are left out too.
 - A tile whose entity becomes unavailable for a while stays in place, with a dash, instead of leaving the card: a page scrolled to its end no longer moves up. An entity without a value since the card was opened is still not shown.

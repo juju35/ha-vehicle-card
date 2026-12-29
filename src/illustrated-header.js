@@ -6,7 +6,7 @@
 import { RN_ORANGE_LOGO, RN_ORANGE_URL, RN_RENAULT_LOGO } from "./card-picker.js";
 import { rnEsc, rnIntlLang, rnMoneyFormat, rnPlural, rnRelative, rnResolveLang, rnT } from "./i18n-helpers.js";
 import { RN_BLANK, rnCarId, rnChosenPicture } from "./catalogue.js";
-import { RN_DOORS, RN_KM_PER_MILE, RN_MINUTES, RN_PLAN_ROLES, RN_ROLES, RN_TYRES, rnBar, rnBrandHtml, rnBrandKey, rnCharging, rnDeviceEntities, rnFindDataPlan, rnFindRole, rnFindVehicle, rnFuelShare, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnResolvedReady, rnRetryPictures, rnShared, rnStateless, rnTyrePos, rnVolvoPicture, rnWatchPictures } from "./entity-discovery.js";
+import { RN_DOORS, RN_KM_PER_MILE, RN_PLAN_ROLES, RN_ROLES, RN_TYRES, rnBar, rnBrandHtml, rnBrandKey, rnChargeEnd, rnCharging, rnDeviceEntities, rnFindDataPlan, rnFindRole, rnFindVehicle, rnFuelShare, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnResolvedReady, rnRetryPictures, rnShared, rnStateless, rnTyrePos, rnVolvoPicture, rnWatchPictures } from "./entity-discovery.js";
 import { RN_BUTTON_ICONS, rnEntityIcon, rnExtraTiles, rnPlateFromName, rnPlateOption, rnPlateSvg } from "./french-licence-plate.js";
 import { RN_ERR, RN_OK, RN_WARN, rnInk, rnLeaseDates, rnLeaseStatus, rnSeverityColor } from "./lease-tracking.js";
 import { RN_FRESH_STYLE, rnFreshHtml, rnFreshSensors, rnFreshSig, rnFreshness } from "./freshness.js";
@@ -535,6 +535,7 @@ export class RenaultCard extends HTMLElement {
     var ent = r.ent;
     // Driving after a mileage change ends with the clock.
     out.push(this._driving(ent));
+    if (rnCharging(this._val(ent.charging))) out.push(this._chargeText(ent));
     if (this._config.freshness === true) out.push(rnFreshSig(this, r));
     if (this._config.show_location && this._st(ent.location)) {
       var lastId = this._avail(ent.location_last_activity) ? ent.location_last_activity : null;
@@ -789,11 +790,11 @@ export class RenaultCard extends HTMLElement {
       : charging ? 'charging' : hvac ? 'hvac_on' : lockId ? 'locked' : plug || 'parked');
     // The subtitle: the rest, without the pill's word.
     if (charging) {
-      var left = this._chargeMinutes(ent.charging_remaining_time);
-      var text = left ? this._t('charging_left', { t: this._duration(left) }) : this._t('charging');
+      // The end is told by the chip: no room for it here.
+      var text = this._chargeText(ent, true);
       // "Charging · 45 min left" with the pill saying "Charging": "45 min left".
       if (pill !== 'charging') parts.push(text);
-      else if (left) parts.push(text.split(' · ').slice(1).join(' · ') || text);
+      else if (text.includes(' · ')) parts.push(text.split(' · ').slice(1).join(' · ') || text);
     } else {
       if (doors && pill !== 'doors_open') parts.push(this._t('doors_open'));
       // On the way, an open lock is not said, nor turned into "Locked".
@@ -912,12 +913,15 @@ export class RenaultCard extends HTMLElement {
     return this._tile(ent[role], 'mdi:map-marker-distance', this._t(role), text, { key: role, warn: role === main && this._lowRange(ent) });
   }
 
-  // Remaining charging time in minutes, from the sensor's unit (s, min, h or d); null when unknown.
-  _chargeMinutes(id) {
-    var v = this._num(id);
-    if (v == null) return null;
-    var u = String(this._st(id).attributes.unit_of_measurement || 'min').toLowerCase();
-    return v * (RN_MINUTES[u] || 1);
+  // "Charging · 45 min left · done at 13:16" (short: without the end), or "Charging" when the car does not tell.
+  _chargeText(ent, short) {
+    var id = ent.charging_remaining_time;
+    var end = this._avail(id) ? rnChargeEnd(this._st(id), Date.now()) : null;
+    if (end == null) return this._t('charging');
+    var left = Math.max(1, Math.round((end - Date.now()) / 60000));
+    var at = new Intl.DateTimeFormat(this._intl(), { hour: 'numeric', minute: '2-digit' }).format(end);
+    var text = this._t('charging_left', { t: this._duration(left) });
+    return short ? text : `${text} · ${this._t('charging_end', { t: at })}`;
   }
 
   // Tyre pressures under low_tyre_pressure (bar), in the sensors' own unit.
@@ -1002,9 +1006,8 @@ export class RenaultCard extends HTMLElement {
 
   _chargeChip(ent) {
     if (rnCharging(this._val(ent.charging))) {
-      var left = this._chargeMinutes(ent.charging_remaining_time);
       return '<span class="chip ok" data-more="' + rnEsc(ent.charging) + '" role="button" tabindex="0"><ha-icon icon="mdi:battery-charging"></ha-icon>' +
-        (left ? this._t('charging_left', { t: this._duration(left) }) : this._t('charging')) + '</span>';
+        this._chargeText(ent) + '</span>';
     }
     if (!this._avail(ent.plugged_in)) return null;
     var plugged = this._val(ent.plugged_in) === 'on';

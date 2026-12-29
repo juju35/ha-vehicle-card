@@ -78,7 +78,7 @@ Pick the vehicle, the card finds all its entities by itself, whatever the integr
 
 - Range, fuel level, battery level, mileage, outside temperature and tyre pressure (front left, front right, rear left, rear right): whatever your car exposes
 - Fuel gauge when you set the tank capacity, a low range warning (fuel plus battery range on a plug-in hybrid) and an optional low tyre pressure warning
-- Charging status and time left, plug, lock, door and air conditioning status, and **Driving** while the car moves (see [Status pill](#status-pill))
+- Charging status, time left and when it is done, plug, lock, door and air conditioning status, and **Driving** while the car moves (see [Status pill](#status-pill))
 - **E-bikes** too ([details](#e-bike)): lock and theft alert, next service, range by assist mode, and the rides of the week
 - Location with the time of the last update; tap it to open the map
 - Optional **age of each value** ([details](#age-of-each-value)): when the car really measured it, recent, last known or unavailable, without ever waking the car

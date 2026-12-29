@@ -19,6 +19,7 @@ export default {
     hvac_on: 'Air conditioning on',
     charging: 'Charging',
     charging_left: 'Charging · {t} left',
+    charging_end: 'done at {t}',
     parked: 'Parked',
     driving: 'Driving',
     plugged: 'Plugged in',

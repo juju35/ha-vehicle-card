@@ -19,6 +19,7 @@ export default {
     hvac_on: 'Luftkonditionering på',
     charging: 'Laddar',
     charging_left: 'Laddar · {t} kvar',
+    charging_end: 'klar kl. {t}',
     parked: 'Parkerad',
     driving: 'Kör',
     plugged: 'Ansluten',

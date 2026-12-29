@@ -19,6 +19,7 @@ export default {
     hvac_on: 'Aircondition tændt',
     charging: 'Oplader',
     charging_left: 'Oplader · {t} tilbage',
+    charging_end: 'færdig kl. {t}',
     parked: 'Parkeret',
     driving: 'Kører',
     plugged: 'Tilsluttet',

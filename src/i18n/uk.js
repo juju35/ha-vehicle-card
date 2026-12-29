@@ -19,6 +19,7 @@ export default {
     hvac_on: 'Кондиціонер увімкнено',
     charging: 'Заряджання',
     charging_left: 'Заряджання · ще {t}',
+    charging_end: 'готово о {t}',
     parked: 'Припаркований',
     driving: 'У дорозі',
     plugged: 'Підключено',

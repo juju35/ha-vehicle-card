@@ -19,6 +19,7 @@ export default {
     hvac_on: 'Klimatizace zapnuta',
     charging: 'Nabíjení',
     charging_left: 'Nabíjení · zbývá {t}',
+    charging_end: 'hotovo v {t}',
     parked: 'Zaparkováno',
     driving: 'Na cestě',
     plugged: 'Připojeno',

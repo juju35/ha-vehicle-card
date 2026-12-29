@@ -19,6 +19,7 @@ export default {
     hvac_on: 'Κλιματισμός ενεργός',
     charging: 'Φόρτιση',
     charging_left: 'Φόρτιση · απομένουν {t}',
+    charging_end: 'έτοιμο στις {t}',
     parked: 'Σταθμευμένο',
     driving: 'Σε κίνηση',
     plugged: 'Συνδεδεμένο',

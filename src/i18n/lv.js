@@ -19,6 +19,7 @@ export default {
     hvac_on: 'Kondicionieris ieslēgts',
     charging: 'Uzlādē',
     charging_left: 'Uzlādē · atlicis {t}',
+    charging_end: 'gatavs plkst. {t}',
     parked: 'Novietots',
     driving: 'Ceļā',
     plugged: 'Pievienots',

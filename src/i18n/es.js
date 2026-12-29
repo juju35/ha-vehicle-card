@@ -19,6 +19,7 @@ export default {
     hvac_on: 'Climatización encendida',
     charging: 'Cargando',
     charging_left: 'Cargando · quedan {t}',
+    charging_end: 'listo a las {t}',
     parked: 'Aparcado',
     driving: 'En marcha',
     plugged: 'Enchufado',

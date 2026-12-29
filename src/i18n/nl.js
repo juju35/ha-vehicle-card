@@ -19,6 +19,7 @@ export default {
     hvac_on: 'Airconditioning aan',
     charging: 'Laden',
     charging_left: 'Laden · nog {t}',
+    charging_end: 'klaar om {t}',
     parked: 'Geparkeerd',
     driving: 'Onderweg',
     plugged: 'Aangesloten',

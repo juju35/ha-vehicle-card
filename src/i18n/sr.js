@@ -19,6 +19,7 @@ export default {
     hvac_on: 'Клима укључена',
     charging: 'Пуњење',
     charging_left: 'Пуњење · још {t}',
+    charging_end: 'готово у {t}',
     parked: 'Паркирано',
     driving: 'У вожњи',
     plugged: 'Прикључено',

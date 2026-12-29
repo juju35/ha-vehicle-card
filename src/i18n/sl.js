@@ -19,6 +19,7 @@ export default {
     hvac_on: 'Klima vklopljena',
     charging: 'Polnjenje',
     charging_left: 'Polnjenje · še {t}',
+    charging_end: 'končano ob {t}',
     parked: 'Parkirano',
     driving: 'Na poti',
     plugged: 'Priključeno',
