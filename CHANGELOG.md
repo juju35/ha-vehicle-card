@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.23.0 - 2026-12-29
 
 ### Features
 - **Doors, windows and alarm**: what is open, by name (*Door open: front right*, *Window open: rear left*, boot, bonnet, sunroof), with the car seen from above while something is, and whether the alarm is armed (juju35/ha-vehicle-panel#55). For the cars that tell: BMW and MINI (BavarianData), Renault, Volvo, Kia and Hyundai, Tesla…
