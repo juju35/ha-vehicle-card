@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.22.0 - 2026-12-29
 
 ### Features
 - **Charging: when it is done**, after the time left: *Charging · 45 min left · done at 13:16*, on the chip of the full and mini cards (juju35/ha-vehicle-panel#55). The end stays put between two readings of the car, and is also read from the cars that give the time itself (Tesla).
