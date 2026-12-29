@@ -2699,3 +2699,28 @@ test("BavarianData: a BMW plug-in hybrid's fuel, ranges, cable, charging, lock a
   assert.equal(evEnt.fuel_autonomy, undefined);
   assert.equal(ev._totalRange(evEnt), 615);
 });
+
+test("VW Group: the engine oil, the AdBlue and the last fill-up are not the fuel in the tank (#145)", () => {
+  const litres = { unit_of_measurement: "L", device_class: "volume_storage", state_class: "measurement" };
+  const resolve = (list) => {
+    const card = Object.create(RenaultCard.prototype);
+    card._config = {};
+    card._hass = {
+      states: Object.fromEntries(list.map(([entity_id, , state, attributes]) => [entity_id, { entity_id, state: String(state), attributes }])),
+      entities: Object.fromEntries(list.map(([entity_id, translation_key]) => [entity_id, { entity_id, translation_key, device_id: "seat", platform: "vag_connect" }])),
+      devices: { seat: { id: "seat", name: "Leon", manufacturer: "SEAT" } }, language: "en",
+    };
+    return card._resolve().ent;
+  };
+  const others = [
+    ["sensor.leon_niveau_d_huile", "oil_level_liters", 1, litres],
+    ["sensor.leon_adblue", undefined, 9, litres],
+    ["sensor.leon_olstand", undefined, 1, litres],
+    ["sensor.leon_last_refuel_quantity", "last_refuel_quantity", 38, { unit_of_measurement: "L" }],
+  ];
+  const ent = resolve([...others, ["sensor.leon_fuel_level", "fuel_level", 62, { unit_of_measurement: "%" }], ["device_tracker.leon", "vehicle", "home", {}]]);
+  assert.equal(ent.fuel_quantity, undefined);
+  assert.equal(ent.fuel_level, "sensor.leon_fuel_level");
+  // Any other volume is still found, whatever its name
+  assert.equal(resolve([...others, ["sensor.leon_reservoir", undefined, 31, litres]]).fuel_quantity, "sensor.leon_reservoir");
+});

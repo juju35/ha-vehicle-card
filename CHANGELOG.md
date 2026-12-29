@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+- **Volkswagen group**: the engine oil level, in litres, is no longer taken for the fuel in the tank; the fuel level in % is shown again (#145). The AdBlue and the litres of the last fill-up are left out too.
+
 ## 3.21.0 - 2026-12-29
 
 ### Features
