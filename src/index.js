@@ -4,6 +4,7 @@ import "./card-picker.js";
 import "./i18n/tables.js";
 import "./i18n-helpers.js";
 import "./entity-discovery.js";
+import "./openings.js";
 import "./catalogue.js";
 import "./ink.js";
 import "./bike-scene.js";

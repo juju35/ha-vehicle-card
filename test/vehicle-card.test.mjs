@@ -2671,6 +2671,48 @@ test("map card: a trackpad pinch zooms around the pointer, the plain wheel is le
   ctx.setTimeout = saved;
 });
 
+test("what is open and the alarm: chips, pill and the car seen from above (juju35/ha-vehicle-panel#55)", () => {
+  const list = [
+    ["binary_sensor.b_1", "vehicle_cabin_door_row1_passenger_isopen", "on", { device_class: "opening" }],
+    ["binary_sensor.b_2", "vehicle_cabin_door_row2_driver_isopen", "off", { device_class: "opening" }],
+    ["sensor.b_3", "vehicle_cabin_window_row2_driver_status", "intermediate", { options: ["closed", "intermediate", "open", "invalid"] }],
+    ["binary_sensor.b_4", "vehicle_body_trunk_islocked", "on", { device_class: "lock" }],
+    ["binary_sensor.b_5", "vehicle_body_hood_isopen", "unavailable", { device_class: "opening" }],
+    ["sensor.b_6", "vehicle_vehicle_antitheftalarmsystem_alarm_armstatus", "doorstiltcabin", {}],
+    ["sensor.b_7", "vehicle_cabin_door_status", "unlocked", {}],
+    ["device_tracker.b", "car", "home", { latitude: 48, longitude: 11 }],
+  ];
+  const states = Object.fromEntries(list.map(([entity_id, , state, attributes]) => [entity_id, { entity_id, state, attributes }]));
+  const entities = Object.fromEntries(list.map(([entity_id, translation_key]) => [entity_id, { entity_id, translation_key, device_id: "bmw", platform: "bavariandata" }]));
+  const make = (config = {}, country = "DE") => {
+    const card = Object.create(RenaultCard.prototype);
+    card._config = { language: "en", ...config };
+    card._hass = { states, entities, devices: { bmw: { id: "bmw", name: "BMW 530e", manufacturer: "BMW" } }, language: "en", config: { country } };
+    card._r = card._resolve();
+    return [card, card._r.ent];
+  };
+  const [card, ent] = make();
+  assert.deepEqual([...ent.openings], ["binary_sensor.b_1", "binary_sensor.b_2", "sensor.b_3", "binary_sensor.b_5", "sensor.b_6"]);
+  const chips = card._bodyChips(ent).join("");
+  for (const text of ["Door open: front right", "Window open: rear left", "Alarm armed"]) assert.ok(chips.includes(`</ha-icon>${text}</span>`), text);
+  assert.ok(chips.includes('data-more="binary_sensor.b_1"') && !chips.includes("</ha-icon>Door open</span>"));
+  assert.equal(card._status(ent).pill, "Door open");
+  const plan = card._planHtml(ent);
+  assert.match(plan, /aria-label="Door open: front right · Window open: rear left"/);
+  assert.equal(plan.match(/class="door"/g).length, 1);
+  assert.equal(plan.match(/class="glass open"/g).length, 1);
+  assert.match(plan, /class="lock open"/);
+  assert.equal(make({ show_chips: false })[0]._planHtml(ent), "");
+  // The driver on the right: the passenger's door is the left one
+  assert.ok(make({}, "GB")[0]._bodyChips(ent).join("").includes("Door open: front left"));
+  // A window alone does not make the status, and nothing open draws nothing
+  states["binary_sensor.b_1"].state = "off";
+  assert.notEqual(card._status(ent).pill, "Door open");
+  assert.ok(card._planHtml(ent));
+  states["sensor.b_3"].state = "closed";
+  assert.equal(card._planHtml(ent), "");
+});
+
 test("BavarianData: a BMW plug-in hybrid's fuel, ranges, cable, charging, lock and tyres; entities set by hand", () => {
   const list = [
     ["sensor.b_used", "vehicle_drivetrain_fuelsystem_consumptionoverlifetime_overall_fuel", 640, { device_class: "volume", state_class: "total_increasing" }],

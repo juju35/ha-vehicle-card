@@ -5,6 +5,7 @@
 // alone (a light theme keeps the day picture after sunset).
 import { RN_ORANGE_LOGO, RN_ORANGE_URL, RN_RENAULT_LOGO } from "./card-picker.js";
 import { rnEsc, rnIntlLang, rnMoneyFormat, rnPlural, rnRelative, rnResolveLang, rnT } from "./i18n-helpers.js";
+import { RN_OPEN_ICONS, RN_PLAN_STYLE, rnOpeningOf, rnOpenings, rnOpenList, rnOpenPlan } from "./openings.js";
 import { RN_BLANK, rnCarId, rnChosenPicture } from "./catalogue.js";
 import { RN_DOORS, RN_KM_PER_MILE, RN_PLAN_ROLES, RN_ROLES, RN_TYRES, rnBar, rnBrandHtml, rnBrandKey, rnChargeEnd, rnCharging, rnDeviceEntities, rnFindDataPlan, rnFindRole, rnFindVehicle, rnFuelShare, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnResolvedReady, rnRetryPictures, rnShared, rnStateless, rnTyrePos, rnVolvoPicture, rnWatchPictures } from "./entity-discovery.js";
 import { RN_BUTTON_ICONS, rnEntityIcon, rnExtraTiles, rnPlateFromName, rnPlateOption, rnPlateSvg } from "./french-licence-plate.js";
@@ -453,6 +454,7 @@ export class RenaultCard extends HTMLElement {
       .map((id) => ({ id: id, pos: rnTyrePos(hass.entities?.[id], id) }))
       .sort((a, b) => (a.pos < 0 ? 9 : a.pos) - (b.pos < 0 ? 9 : b.pos)).map((t) => t.id);
     ent.doors = byKey(RN_DOORS, 'door');
+    ent.openings = bike ? [] : list.filter((e) => rnOpeningOf(hass, e)).map((e) => e.entity_id);
     ent.buttons = list.filter((e) => e.entity_id.indexOf('button.') === 0).map((e) => e.entity_id);
     if (bike) Object.assign(ent, rnBikeLists(list));
     // buttons: extra entities of any brand or device (a switch, a script, a lock…), after the car's own.
@@ -774,7 +776,9 @@ export class RenaultCard extends HTMLElement {
     var lock = this._lockState(ent);
     var lockId = lock?.id;
     var unlocked = lock?.unlocked;
-    var doors = ent.doors.some((id) => this._val(id) === 'on');
+    // A door or the boot; a window left open does not make the status
+    var ajar = this._openings(ent).open.find((o) => o.kind === 'door' || o.kind === 'boot');
+    var doors = !!ajar || ent.doors.some((id) => this._val(id) === 'on');
     var charging = rnCharging(this._val(ent.charging));
     var offline = this._val(ent.cellular) === 'off' && this._val(ent.wifi) !== 'on';
     var lowRange = this._lowRange(ent);
@@ -828,7 +832,7 @@ export class RenaultCard extends HTMLElement {
     var where = this._avail(ent.location) ? ent.location : null;
     var drivingId = [ent.moving, ent.speed].find((id) => this._avail(id)) || where || ent.mileage;
     var pillEntity = { bike_theft: ent.theft, bike_crash: ent.crash, bike_riding: drivingId, locked: lockId, unlocked: lockId, offline: ent.cellular, low_tyre_pressure: lowTyres[0], charging: ent.charging,
-      plugged: ent.plugged_in, unplugged: ent.plugged_in, doors_open: ent.doors.find((id) => this._val(id) === 'on'), hvac_on: ent.hvac_status,
+      plugged: ent.plugged_in, unplugged: ent.plugged_in, doors_open: ajar ? ajar.id : ent.doors.find((id) => this._val(id) === 'on'), hvac_on: ent.hvac_status,
       low_range: this._num(ent.fuel_autonomy) != null ? ent.fuel_autonomy : ent.battery_autonomy, driving: drivingId, parked: where }[pill] || null;
     return { level: level, pill: pill ? this._t(pill) : '', entity: pillEntity, text: parts.join(' · '), charger: charger };
   }
@@ -949,6 +953,12 @@ export class RenaultCard extends HTMLElement {
       `<span class="val tyres">${vals.join('')}</span>${rnFreshHtml(this, rnFreshness(this, 'tyres', tyres))}</div>`;
   }
 
+  // What is open, by name, and the alarm (see openings.js).
+  _openings(ent) {
+    var o = rnOpenings(this._hass, (ent.openings || []).map((id) => this._hass.entities?.[id]).filter(Boolean));
+    return { all: o, open: rnOpenList(o, (k, vars) => this._t(k, vars)) };
+  }
+
   // "Charging · 45 min left", else "Plugged in" / "Unplugged"; null without either sensor.
   // The status chips; a chip that says word for word what the header pill says is hidden (.pill-echo), and comes back
   // on a card so narrow that the pill keeps only its dot.
@@ -980,8 +990,17 @@ export class RenaultCard extends HTMLElement {
       var lockId = lock.id, unlocked = lock.unlocked;
       chips.push(`<span class="chip${unlocked ? ' warn' : ''}" data-more="${rnEsc(lockId)}" role="button" tabindex="0"><ha-icon icon="${unlocked ? 'mdi:lock-open-variant-outline' : 'mdi:lock-outline'}"></ha-icon>${this._t(unlocked ? 'unlocked' : 'locked')}</span>`);
     }
-    if (ent.doors.some((id) => this._val(id) === 'on')) {
+    var openings = this._openings(ent);
+    openings.open.forEach((o) => {
+      chips.push(`<span class="chip warn" data-more="${rnEsc(o.id)}" role="button" tabindex="0"><ha-icon icon="${RN_OPEN_ICONS[o.kind]}"></ha-icon>${rnEsc(o.text)}</span>`);
+    });
+    if (!openings.open.some((o) => o.kind === 'door' || o.kind === 'boot') && ent.doors.some((id) => this._val(id) === 'on')) {
       chips.push(`<span class="chip warn"><ha-icon icon="mdi:car-door"></ha-icon>${this._t('doors_open')}</span>`);
+    }
+    var alarm = openings.all.alarm;
+    if (alarm) {
+      var how = { on: ['ok', 'mdi:shield-check'], off: ['', 'mdi:shield-off-outline'], ringing: ['warn', 'mdi:alarm-light'] }[alarm.state];
+      chips.push(`<span class="chip ${how[0]}" data-more="${rnEsc(alarm.id)}" role="button" tabindex="0"><ha-icon icon="${how[1]}"></ha-icon>${this._t('alarm_' + alarm.state)}</span>`);
     }
     var charge = this._chargeChip(ent);
     if (charge) chips.push(charge);
@@ -993,6 +1012,14 @@ export class RenaultCard extends HTMLElement {
       chips.push(`<span class="chip warn" data-more="${rnEsc(ent.cellular)}" role="button" tabindex="0"><ha-icon icon="mdi:access-point-network-off"></ha-icon>${this._t('offline')}</span>`);
     }
     return chips;
+  }
+
+  // The car seen from above while something is open, under the chips that tell what.
+  _planHtml(ent) {
+    var openings = this._openings(ent);
+    if (this._config.show_chips === false || !openings.open.length) return '';
+    var lock = this._lockState(ent);
+    return `<div class="carplan-box">${rnOpenPlan(openings.all, lock ? !lock.unlocked : null, openings.open.map((o) => o.text).join(' · '))}</div>`;
   }
 
   // The full card's header subtitle leaves out what the body shows (a range tile, a chip): there it gives the rest, else
@@ -1148,7 +1175,7 @@ export class RenaultCard extends HTMLElement {
     }
 
     this._setHtml(this._styles() + '<ha-card>' + header + image +
-      this._chipsHtml(chips, ent) +
+      this._chipsHtml(chips, ent) + this._planHtml(ent) +
       (tiles.length ? `<div class="tiles">${tiles.join('')}</div>` : '') +
       (r.bike ? rnBikeBody(this, ent, deviceName) : '') + this._leaseHtml(ent) + locationHtml + planHtml + this._servicesHtml(ent) + actionsHtml + '</ha-card>');
   }
@@ -1418,6 +1445,7 @@ export class RenaultCard extends HTMLElement {
       RN_PILL_STYLE + (this._illustrated() ? RN_SCENE_STYLE : '') + (this._r?.bike ? RN_BIKE_STYLE : '') +
       '.image img { max-width: 100%; max-height: 150px; object-fit: contain; }' +
       '.drawn img { width: 100%; aspect-ratio: 5 / 2; object-position: 50% 100%; }' +
+      RN_PLAN_STYLE +
       '.chips { display: flex; flex-wrap: wrap; gap: 6px; }' +
       '.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; padding: 1px 8px 1px 5px; border-radius: 12px;' +
         ' background: var(--secondary-background-color, rgba(128,128,128,0.12)); color: var(--secondary-text-color); }' +
