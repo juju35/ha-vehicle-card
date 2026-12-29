@@ -93,7 +93,7 @@ No capture that serves no purpose: every file in `screenshots/` is shown in the 
 ## Vehicle features and fixes — two repos, one behavior
 **ha-vehicle-card** and **ha-vehicle-panel** show the same vehicles, and what they both draw must look and behave alike.
 Any feature or bug fix on what they share (licence plate, catalogue of cars and picture picker, map of the cars, entity discovery,
-status, range and lease figures) made in one of them is carried over to the other **in the same session, without being asked**.
+status, doors, windows and alarm, range and lease figures) made in one of them is carried over to the other **in the same session, without being asked**.
 
 This section is **word for word the same in the two repos**: change it in both or in none. The same sum twice means it is (`main`):
 ```sh
@@ -111,6 +111,7 @@ done
 | Map of the cars | `renault-map-card.js` | `atlas.js` |
 | Entity discovery | `entity-discovery.js` | `discovery.js` |
 | Status, range, level | `illustrated-header.js` | `model.js` |
+| Doors, windows, alarm | `openings.js` | `openings.js` |
 | Lease | `lease-tracking.js` | `model.js`, `rich.js` |
 | Options | `renault-card-editor.js` (YAML and visual editor) | `views.js` (Settings tab), `VEHICLE_KEYS` in `const.py` |
 

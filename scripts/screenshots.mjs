@@ -626,6 +626,20 @@ const mapHass = {
   },
 };
 
+// The XC60 with a door and a window open, unlocked, its alarm off.
+const openHass = (() => {
+  const h = { entities: { ...entities }, states: { ...states } };
+  const put = (id, key, state, attributes = {}) => {
+    h.entities[id] = { entity_id: id, device_id: "xc60", platform: "volvo", translation_key: key };
+    h.states[id] = { ...states["lock.xc60_lock"], entity_id: id, state, attributes };
+  };
+  const open = ["door_front_right", "window_rear_left"];
+  for (const kind of ["door", "window"]) for (const place of ["front_left", "front_right", "rear_left", "rear_right"]) put(`binary_sensor.xc60_${kind}_${place}`, `${kind}_${place}`, open.includes(`${kind}_${place}`) ? "on" : "off", { device_class: kind });
+  put("alarm_control_panel.xc60_alarm", undefined, "disarmed");
+  h.states["lock.xc60_lock"] = { ...states["lock.xc60_lock"], state: "unlocked" };
+  return h;
+})();
+
 // An e-bike (Stromer, the integration's own keys), with what a bike of another integration adds: ranges by mode and
 // the next service (Bosch), a remaining range, and an alarm of the user's own. Nothing gives a picture: the drawing.
 const bikeHass = (o = {}) => {
@@ -690,6 +704,8 @@ await render(
     { file: "lease", gif: true, type: "vehicle-card", theme: "light", width: 460, config: { plate_department: "35", show_image: false, show_data_plan: false, show_actions: false, show_location: false, lease }, hass: leaseHass },
     { file: "lease-dark", gif: true, type: "vehicle-card", theme: "dark", width: 460, config: { plate_department: "35", show_image: false, show_data_plan: false, show_actions: false, show_location: false, lease }, hass: leaseHass },
     ...["light", "dark"].map((theme) => ({ file: `freshness${theme === "dark" ? "-dark" : ""}`, type: "vehicle-card", theme, width: 460, config: { device_id: "id4", freshness: true, show_actions: false }, hass: freshHass })),
+    { file: "openings", type: "vehicle-card", theme: "light", width: 460, config: { ...brandConfig("xc60"), show_actions: false }, hass: openHass },
+    { file: "openings-dark", type: "vehicle-card", theme: "dark", width: 460, config: { ...brandConfig("xc60"), show_actions: false }, hass: openHass },
     { file: "captur", type: "vehicle-card", theme: "light", width: 460, config: { ...CHOSEN.captur, device_id: "captur", plate_department: "35", show_data_plan: false } },
     { file: "captur-dark", type: "vehicle-card", theme: "dark", width: 460, config: { ...CHOSEN.captur, device_id: "captur", plate_department: "35", show_data_plan: false } },
     { file: "tesla", type: "vehicle-card", theme: "light", width: 460, config: { ...brandConfig("tesla"), buttons: ["switch.wallbox_pause_resume"] } },

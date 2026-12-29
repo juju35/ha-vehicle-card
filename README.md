@@ -78,7 +78,7 @@ Pick the vehicle, the card finds all its entities by itself, whatever the integr
 
 - Range, fuel level, battery level, mileage, outside temperature and tyre pressure (front left, front right, rear left, rear right): whatever your car exposes
 - Fuel gauge when you set the tank capacity, a low range warning (fuel plus battery range on a plug-in hybrid) and an optional low tyre pressure warning
-- Charging status, time left and when it is done, plug, lock, door and air conditioning status, and **Driving** while the car moves (see [Status pill](#status-pill))
+- Charging status, time left and when it is done, plug, lock, air conditioning status, what is open (doors, windows, boot, bonnet, sunroof) with the [car seen from above](#doors-windows-and-alarm), the alarm, and **Driving** while the car moves (see [Status pill](#status-pill))
 - **E-bikes** too ([details](#e-bike)): lock and theft alert, next service, range by assist mode, and the rides of the week
 - Location with the time of the last update; tap it to open the map
 - Optional **age of each value** ([details](#age-of-each-value)): when the car really measured it, recent, last known or unavailable, without ever waking the car
@@ -302,6 +302,16 @@ tile_options:
 ```
 
 The action buttons and the lease section keep their own behaviour.
+
+### Doors, windows and alarm
+
+When the car tells them, the chips name what is open (*Door open: front right*, *Window open: rear left*, the boot, the bonnet, the sunroof) and say whether the alarm is armed. While something is open, the car is drawn from above with it in amber. There is nothing to set: the entities are found by themselves, and a car without them shows nothing more.
+
+BavarianData (BMW, MINI), Renault, Volvo, Kia / Hyundai and Tesla name each door or window; the alarm comes from BavarianData, or from an alarm panel entity of the car. "Driver" is the left side, or the right one when Home Assistant is set in a country that drives on the left. `show_chips: false` hides it all.
+
+| Light | Dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/openings.png" alt="A door and a window open" width="387"> | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/openings-dark.png" alt="A door and a window open, dark theme" width="387"> |
 
 ### Status pill
 
@@ -559,7 +569,7 @@ entities:
 | `show_logo` | ❌ | `true` | Show the brand's logo next to the name (follows the theme text colour) |
 | `show_image` | ❌ | `true` | Show the vehicle picture |
 | `image_height` | ❌ | `150` | Maximum height of the vehicle picture, in pixels (full card; the mini card keeps its compact picture) |
-| `show_chips` | ❌ | `true` | Show the status chips (low range, tyres, lock, doors, charging, air conditioning, offline) |
+| `show_chips` | ❌ | `true` | Show the status chips (low range, tyres, lock, what is open and the car seen from above, alarm, charging, air conditioning, offline) |
 | `tiles` | ❌ | All | Tiles to show, in the card's order: `battery_level`, `battery_autonomy`, `fuel_autonomy`, `fuel` (fuel quantity or level), `mileage`, `outside_temperature`, `tyres`; a tile without data is not shown either. `[]` for no tiles. The mini card follows it for its battery and range tiles |
 | `fuel_tank_capacity` | ❌ | — | Tank capacity in litres; shows the fuel gauge |
 | `low_range` | ❌ | `100` | Range (km) below which the card shows a low range warning; `0` turns it off. Converted when the range sensor reads miles. On a plug-in hybrid it is compared with the fuel plus battery range, so an empty battery alone does not warn |
