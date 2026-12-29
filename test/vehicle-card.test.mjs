@@ -1792,6 +1792,31 @@ test("charging remaining time follows the sensor's unit (s, min, h, d, none)", (
   }
 });
 
+test("charging: the end stays put between two readings, and is read from a time too (juju35/ha-vehicle-panel#55)", () => {
+  const at = (ms) => new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit" }).format(ms);
+  const chip = (state, attributes, readAgo) => {
+    const { root } = fullCard({}, {
+      "binary_sensor.car_charging": ["charging", { state: "on", attributes: { device_class: "battery_charging" } }],
+      "sensor.car_time_to_full_charge": ["charge_state_minutes_to_full_charge", { state, attributes, last_updated: readAgo == null ? undefined : new Date(Date.now() - readAgo * 60000).toISOString() }],
+    });
+    return root.html.match(/mdi:battery-charging"><\/ha-icon>([^<]*)</)[1];
+  };
+  const min = { device_class: "duration", unit_of_measurement: "min" };
+  const end = Date.now() + 28 * 60000;
+  assert.ok([end, end + 60000].some((x) => chip("38", min, 10) === `Charging · 28 min left · done at ${at(x)}`));
+  assert.match(chip("38", min, 60), /^Charging · 38 min left/, "past its own end: counted from now");
+  assert.match(chip(new Date(Date.now() + 76 * 60000).toISOString(), { device_class: "timestamp" }), /^Charging · 1 h 16 left · done at /, "Tesla gives the time itself");
+  for (const state of ["0", "unknown"]) assert.equal(chip(state, min), "Charging", state);
+});
+
+test("a duration that is not the charge's is no charging time", () => {
+  const { root } = fullCard({}, {
+    "binary_sensor.car_charging": ["charging", { state: "on", attributes: { device_class: "battery_charging" } }],
+    "sensor.car_last_trip_duration": ["last_trip_duration", { state: "25", attributes: { device_class: "duration", unit_of_measurement: "min" } }],
+  });
+  assert.doesNotMatch(root.html, /25 min left/);
+});
+
 test("tyres: labelled by position in FL, FR, RL, RR order; low_tyre_pressure (bar) warns on the tile and a chip", () => {
   const p = (v) => ({ state: v, attributes: { device_class: "pressure", unit_of_measurement: "kPa" } });
   const tyres = {
@@ -2180,7 +2205,7 @@ test("full card: the subtitle leaves out the range and the chips the body shows;
   assert.match(mini.root.html, /class="model"[^>]*>45 min left</);
   // Zoomed (the full card): the charge chip says the time left: the subtitle gives the model instead.
   mini.card._setZoom(true);
-  assert.match(mini.root.html, /Charging · 45 min left<\/span>/);
+  assert.match(mini.root.html, /Charging · 45 min left · done at [^<]+<\/span>/);
   assert.match(mini.root.html, /class="model"[^>]*>Renault Espace</);
   // Plugged in, not charging (the pill says "Plugged in"): the range in the compact subtitle; the full card shows it
   // in a tile, so its subtitle gives the model.

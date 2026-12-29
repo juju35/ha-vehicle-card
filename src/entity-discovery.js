@@ -36,7 +36,10 @@ export var RN_ROLES = {
     id: /(battery_autonomy|autonomie_de_la_batterie|autonomie_batterie|range_electric|ev_range|electric_range)$/ },
   charging_remaining_time: { domain: 'sensor', keys: ['charging_remaining_time', 'charge_state_minutes_to_full_charge', 'estimated_charging_time',
     'ev_time_to_full_charge', 'remaining_charge_time', 'ev_estimated_current_charge_duration',
-    'vehicle_drivetrain_electricengine_charging_timeremaining'], id: /(charging_remaining_time|temps_de_charge_restant)$/, test: rnDc('duration') },
+    'time_to_full_charge', 'estimated_charging_finish_time', 'charging_end_time', 'vehicle_drivetrain_electricengine_charging_timeremaining'],
+    id: /(charging_remaining_time|time_to_full_charge|temps_de_charge_restant)$/,
+    // Another duration of the car (its last trip's, say) is no charging time.
+    test: (s, e) => s.attributes.device_class === 'duration' && /charg/.test(`${e.translation_key || ''} ${e.entity_id}`) },
   // The device_class fallback skips the car's other thermometers (coolant, engine, oil, battery, cabin…):
   // a vehicle with no outside sensor shows no tile rather than the coolant's temperature (issue #99).
   outside_temperature: { domain: 'sensor', keys: ['outside_temperature', 'climate_state_outside_temp', 'outside_temp', 'exterior_temperature', 'ambient_temperature'],
@@ -88,6 +91,22 @@ export function rnBar(value, unit) {
 }
 // Minutes per unit of a duration sensor (charging_remaining_time); minutes without a unit.
 export var RN_MINUTES = { s: 1 / 60, min: 1, h: 60, d: 1440 };
+
+// When a charge ends (ms), from its sensor: the time itself (Tesla), or what is left in s, min, h or d. What is left counts
+// from the moment it was read, so the end stays put between two readings; from now once that is past. Null when unknown.
+export const rnChargeEnd = (s, now) => {
+  if (!s) return null;
+  if (s.attributes?.device_class === 'timestamp') {
+    const at = Date.parse(s.state);
+    return at > now ? at : null;
+  }
+  const n = s.state === '' ? NaN : Number(s.state);
+  if (!(n > 0)) return null;
+  const u = String(s.attributes?.unit_of_measurement || 'min').toLowerCase();
+  const ms = n * 60000 * (RN_MINUTES[u] || 1);
+  const read = Date.parse(s.last_updated || '');
+  return read <= now && read + ms > now ? read + ms : now + ms;
+};
 export var RN_KM_PER_MILE = 1.609344;
 export var RN_DOORS = ['hatch_status', 'rear_left_door_status', 'rear_right_door_status', 'driver_door_status', 'passenger_door_status'];
 

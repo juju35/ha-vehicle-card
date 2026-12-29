@@ -19,6 +19,7 @@ export default {
     hvac_on: 'Climatizare pornită',
     charging: 'Se încarcă',
     charging_left: 'Se încarcă · mai rămân {t}',
+    charging_end: 'gata la {t}',
     parked: 'Parcată',
     driving: 'În mers',
     plugged: 'Conectat',

@@ -19,6 +19,7 @@ export default {
     hvac_on: 'Klíma bekapcsolva',
     charging: 'Töltés',
     charging_left: 'Töltés · még {t}',
+    charging_end: 'kész: {t}',
     parked: 'Parkol',
     driving: 'Úton',
     plugged: 'Csatlakoztatva',
