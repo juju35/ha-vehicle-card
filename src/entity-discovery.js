@@ -11,6 +11,9 @@ export function rnDc(v) { return (s) => s.attributes.device_class === v; }
 // Temperature sensors of a car that are not the outside air.
 export var RN_NOT_OUTSIDE = /(coolant|engine|motor|oil|battery|batterie|cabin|inside|interior|inner|indoor|habitacle|interieur|innen|kuhl|kuehl|refroidissement|liquide|water|charger|charging|hv_|inverter|brake|tyre|tire|seat|target|set_?point|consigne)/;
 
+// Volumes of a car that are not the fuel left in its tank: the engine oil on the dipstick (VW Group), the AdBlue, the last fill-up…
+export var RN_NOT_FUEL = /(^|[._ ])(oil|huile|olie|aceite|olio|oleo|olej|ol|oel|(motor)?(ol|oel)(stand|menge)|adblue|urea|coolant|water|washer|refuel|capacity|consumption|used)(?=[._ ]|$)/;
+
 export var RN_ROLES = {
   mileage: { domain: 'sensor', keys: ['mileage', 'vehicle_state_odometer', 'odometer', 'odometer_km', 'vehicle_vehicle_travelleddistance'], id: /(mileage|kilometrage|odometer|odometer_km)$/,
     test: (s) => s.attributes.device_class === 'distance' && s.attributes.state_class === 'total_increasing' },
@@ -18,8 +21,9 @@ export var RN_ROLES = {
     id: /(fuel_autonomy|autonomie_en_carburant|autonomie_carburant|range_liquid|fuel_range|range_gas|driving_range_gas)$/ },
   // Any other volume, but not a counter: the fuel used since the car was built is no level
   fuel_quantity: { domain: 'sensor', keys: ['fuel_quantity', 'fuel_amount', 'fuel_level_liters', 'vehicle_drivetrain_fuelsystem_remainingfuel'],
-    id: /(fuel_quantity|quantite_de_carburant)$/,
-    test: (s) => ['volume', 'volume_storage'].indexOf(s.attributes.device_class) >= 0 && !/^total/.test(s.attributes.state_class || '') },
+    id: /[._](fuel_quantity|quantite_de_carburant)$/,
+    test: (s, e) => ['volume', 'volume_storage'].indexOf(s.attributes.device_class) >= 0 && !/^total/.test(s.attributes.state_class || '') &&
+      !RN_NOT_FUEL.test(`${e.translation_key || ''} ${e.entity_id}`) },
   // The fuel level in % of the tank (no volume): Stellantis, Kia / Hyundai, Toyota, VW Group, Mercedes, Subaru, BMW
   fuel_level: { domain: 'sensor', keys: ['fuel_level', 'fuel', 'vehicle_drivetrain_fuelsystem_level'], id: /(fuel_level|tanklevelpercent)$/ },
   battery_level: { domain: 'sensor', keys: ['battery_level', 'charge_state_battery_level', 'charge_state_usable_battery_level', 'battery_charge_level',
@@ -157,7 +161,7 @@ export function rnFindRole(hass, list, m) {
   var inDomain = list.filter((e) => e.entity_id.split('.')[0] === m.domain);
   var hit = inDomain.find((e) => m.keys.indexOf(e.translation_key) >= 0);
   if (!hit && m.id) hit = inDomain.find((e) => m.id.test(e.entity_id));
-  if (!hit && m.test) hit = inDomain.find((e) => m.test(hass.states[e.entity_id]));
+  if (!hit && m.test) hit = inDomain.find((e) => m.test(hass.states[e.entity_id], e));
   return hit ? hit.entity_id : undefined;
 }
 
