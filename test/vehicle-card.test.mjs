@@ -2700,6 +2700,41 @@ test("BavarianData: a BMW plug-in hybrid's fuel, ranges, cable, charging, lock a
   assert.equal(ev._totalRange(evEnt), 615);
 });
 
+test("a tile shown stays with a dash while its entity is away: the page gets no shorter", () => {
+  const list = [
+    ["sensor.leon_fuel_level", "fuel_level", "62", { unit_of_measurement: "%" }],
+    ["sensor.leon_km", "odometer_km", "82958", { unit_of_measurement: "km" }],
+    ["sensor.leon_fl", "front_left_pressure", "2.4", { unit_of_measurement: "bar", device_class: "pressure" }],
+    ["sensor.leon_fr", "front_right_pressure", "2.5", { unit_of_measurement: "bar", device_class: "pressure" }],
+  ];
+  const states = (away = []) => Object.fromEntries(list.map(([entity_id, , state, attributes]) => [entity_id, { entity_id, state: away.includes(entity_id) ? "unavailable" : state, attributes }]));
+  const entities = Object.fromEntries(list.map(([entity_id, translation_key]) => [entity_id, { entity_id, translation_key, device_id: "seat", platform: "vag_connect" }]));
+  const all = list.map(([id]) => id);
+  const open = (config = {}) => {
+    const card = Object.create(RenaultCard.prototype);
+    card._config = config;
+    const tiles = (away) => {
+      card._hass = { states: states(away), entities, devices: { seat: { id: "seat", name: "Leon", manufacturer: "SEAT" } }, language: "en", locale: {} };
+      let html = "";
+      card._setHtml = (h) => { html = h; };
+      card._render(card._resolve());
+      return html.slice(html.lastIndexOf('<div class="tiles"'));
+    };
+    return tiles;
+  };
+  const count = (html) => [(html.match(/class="tile[ "]/g) || []).length, (html.match(/class="bar"/g) || []).length];
+  const tiles = open();
+  const before = tiles();
+  assert.deepEqual(count(before), [3, 1]);
+  const after = tiles(all);
+  assert.deepEqual(count(after), [3, 1], "same tiles, same bar");
+  assert.equal(after.match(/—/g).length, 4);
+  assert.doesNotMatch(after, /NaN|navailable/);
+  assert.equal(tiles(), before, "back with its values");
+  // Away since the card was opened: not shown, as before
+  assert.deepEqual(count(open()(all)), [0, 0]);
+});
+
 test("VW Group: the engine oil, the AdBlue and the last fill-up are not the fuel in the tank (#145)", () => {
   const litres = { unit_of_measurement: "L", device_class: "volume_storage", state_class: "measurement" };
   const resolve = (list) => {
