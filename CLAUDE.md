@@ -70,6 +70,7 @@ This builds on other Home Assistant integrations, so keep the `## Supported inte
 - Translations: one file per language in `i18n/<lang>.js` (`export default { … };`), gathered by the table file next to them and rebuilt into a single object literal at build for `scripts/i18n-split.mjs`.
 - Tests evaluate the bundle (`test/source.mjs`), not a source file.
 - `src/catalogue.js`: the drawings of juju35/vehicle-images, on jsDelivr. Nothing is asked to it before a car is chosen (`car`) or the catalogue opened in the editor; never copy a drawing into this repository. `src/picture-picker.js` is the picture part shared by the three editors.
+- `npm run build` ends with `scripts/minify.mjs` (esbuild): what is released and captured is minified, never the sources or what the unit tests read.
 
 ## Translations
 - English is the source. Keep every language in sync when a user-facing string changes.
