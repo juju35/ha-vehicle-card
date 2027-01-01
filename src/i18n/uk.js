@@ -200,6 +200,7 @@ export default {
     ed_show_lease_margin: 'Показувати запас кілометрів за лізингом',
     ed_zoom: 'Кнопка деталей',
     ed_flat: 'Плаский фон',
+    ed_animations: 'Анімації',
     ed_illustration: 'Анімована ілюстрація',
     ed_illustration_theme: 'Тема ілюстрації',
     theme_auto: 'Автоматично (за темою)',

@@ -200,6 +200,7 @@ export default {
     ed_show_lease_margin: 'Zobrazit rezervu kilometrů leasingu',
     ed_zoom: 'Tlačítko podrobností',
     ed_flat: 'Ploché pozadí',
+    ed_animations: 'Animace',
     ed_illustration: 'Animovaná ilustrace',
     ed_illustration_theme: 'Motiv ilustrace',
     theme_auto: 'Automaticky (podle motivu)',

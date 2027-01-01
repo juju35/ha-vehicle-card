@@ -200,6 +200,7 @@ export default {
     ed_show_lease_margin: 'Afișează marja de kilometri a leasingului',
     ed_zoom: 'Buton de detalii',
     ed_flat: 'Fundal uniform',
+    ed_animations: 'Animații',
     ed_illustration: 'Ilustrație animată',
     ed_illustration_theme: 'Tema ilustrației',
     theme_auto: 'Automat (urmează tema)',

@@ -200,6 +200,7 @@ export default {
     ed_show_lease_margin: 'Prikaži rezervo kilometrov lizinga',
     ed_zoom: 'Gumb za podrobnosti',
     ed_flat: 'Ravno ozadje',
+    ed_animations: 'Animacije',
     ed_illustration: 'Animirana ilustracija',
     ed_illustration_theme: 'Tema ilustracije',
     theme_auto: 'Samodejno (sledi temi)',

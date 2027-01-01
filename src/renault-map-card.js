@@ -11,7 +11,7 @@ import { rnEnsureForm, rnPictureOf, rnPictureYaml } from "./renault-card-editor.
 import { rnChosenPicture } from "./catalogue.js";
 import { RnMapI18n } from "./i18n/tables.js";
 
-export var RN_MAP_DEFAULTS = { illustration: true, illustration_theme: 'auto', height: 400, show_icon: true, show_home: true, show_name: true, show_picture: true, show_fullscreen: true, map_style: 'ha', theme: 'auto' };
+export var RN_MAP_DEFAULTS = { illustration: true, animations: true, illustration_theme: 'auto', height: 400, show_icon: true, show_home: true, show_name: true, show_picture: true, show_fullscreen: true, map_style: 'ha', theme: 'auto' };
 
 export var RN_OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
 export var RN_IGN_WMTS = 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
@@ -584,7 +584,7 @@ export class RenaultMapCard extends HTMLElement {
   _ensureMap(L) {
     if (this._map) return;
     var mapEl = this._root.querySelector('.map');
-    this._map = L.map(mapEl, { zoomControl: false, attributionControl: true, scrollWheelZoom: false, zoomSnap: 0.25 });
+    this._map = L.map(mapEl, { zoomControl: false, attributionControl: true, scrollWheelZoom: false, zoomSnap: 0.25, ...(this._config.animations === false ? { zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false, inertia: false } : {}) });
     mapEl.classList.toggle('dark', this._darkTiles());
     this._loadTiles(L);
     this._layer = L.layerGroup().addTo(this._map);
@@ -1045,6 +1045,7 @@ export class RenaultMapCardEditor extends HTMLElement {
       {
         type: 'grid', name: '', schema: [
           { name: 'illustration', selector: { boolean: {} } },
+          { name: 'animations', selector: { boolean: {} } },
           // The illustrated header's labels are the vehicle card's (same strings in every language).
           { name: 'illustration_theme', selector: { select: { mode: 'dropdown', options: ['auto', 'day', 'night'].map((v) => ({ value: v, label: rnT(rnMapLang(this._hass), `theme_${v}`) })) } } },
         ],
@@ -1077,7 +1078,7 @@ export class RenaultMapCardEditor extends HTMLElement {
     var mt = RnMapI18n[rnMapLang(this._hass)];
     this._form.hass = this._hass;
     this._form.schema = this._schema();
-    this._form.computeLabel = (s) => mt.editor[s.name] || (/^illustration/.test(s.name) ? rnT(rnMapLang(this._hass), `ed_${s.name}`) : s.name);
+    this._form.computeLabel = (s) => mt.editor[s.name] || (/^(illustration|animations)/.test(s.name) ? rnT(rnMapLang(this._hass), `ed_${s.name}`) : s.name);
     var data = Object.assign({}, RN_MAP_DEFAULTS, this._config);
     if (data.title === undefined) data.title = mt.default_title;
     this._form.data = data;

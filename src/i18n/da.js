@@ -200,6 +200,7 @@ export default {
     ed_show_lease_margin: 'Vis leasingens kilometermargin',
     ed_zoom: 'Detaljeknap',
     ed_flat: 'Flad baggrund',
+    ed_animations: 'Animationer',
     ed_illustration: 'Animeret illustration',
     ed_illustration_theme: 'Illustrationens tema',
     theme_auto: 'Automatisk (følger temaet)',

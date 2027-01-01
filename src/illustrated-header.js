@@ -284,7 +284,7 @@ export class RenaultCard extends HTMLElement {
     this._config = Object.assign({
       show_title: true, show_subtitle: true,
       show_logo: true, show_image: true, show_plate: true, show_chips: true, show_location: true, show_actions: true, show_data_plan: true, low_range: 100,
-      show_lease_margin: true, illustration: true, illustration_theme: 'auto',
+      show_lease_margin: true, illustration: true, animations: true, illustration_theme: 'auto',
     }, config);
     if (!this._uid) this._uid = rnUid();
     // The same function every time: a drawing that is awaited draws the card again once.
