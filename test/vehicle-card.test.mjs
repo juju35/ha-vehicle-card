@@ -277,11 +277,12 @@ test("disconnecting the card cancels the armed button, call feedback and hold ti
   card._armTimer = 42;
   card._resultTimer = 43;
   card._holdTimer = 44;
+  card._limitTimer = 45;
   card._armed = "button.horn";
   card._result = { id: "button.horn", ok: true, msg: "" };
   card.disconnectedCallback();
   ctx.clearTimeout = orig;
-  assert.deepEqual(cleared, [42, 43, 44]);
+  assert.deepEqual(cleared, [42, 43, 44, 45]);
   assert.equal(card._armed, null);
   assert.equal(card._result, null);
 });
