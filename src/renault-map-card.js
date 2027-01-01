@@ -3,7 +3,7 @@
 // only the map tiles come from the network. Same base maps as ha-carburants-france.
 import { RENAULT_CARD_VERSION, RN_LEAFLET_CSS, RN_RENAULT_LOGO, pickerDefine } from "./card-picker.js";
 import { rnEsc, rnIntlLang, rnRelative, rnResolveLang, rnT } from "./i18n-helpers.js";
-import { RN_LANGUAGE_FIELD, RN_ROLES, rnBrandHtml, rnBrandKey, rnCharging, rnDeviceEntities, rnFindRole, rnFuelShare, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnRetryPictures, rnShared, rnStateless, rnStillStateless, rnVehicles, rnWatchPictures } from "./entity-discovery.js";
+import { RN_LANGUAGE_FIELD, RN_ONSTAR_FILTER, RN_ROLES, rnBrandHtml, rnBrandKey, rnCharging, rnDeviceEntities, rnFindRoles, rnFuelShare, rnHasTracker, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnRetryPictures, rnShared, rnStateless, rnStillStateless, rnVehicles, rnWatchPictures } from "./entity-discovery.js";
 import { RN_BIKE_ROLES, rnIsBike } from "./bike.js";
 import { rnInk } from "./lease-tracking.js";
 import { RN_NO_VALUE, RN_PILL_STYLE, RN_SCENE_STYLE, RenaultCard, rnIsNight, rnMorph, rnSceneSvg, rnUid } from "./illustrated-header.js";
@@ -159,10 +159,7 @@ export function rnSupportsWebGL2() {
 // ent: the vehicle's entities by role (rnVehicleEntities), resolved once per registry change.
 export function rnVehicleEntities(hass, deviceId) {
   var list = rnDeviceEntities(hass, deviceId);
-  var ent = {};
-  var roles = rnIsBike(hass, deviceId) ? RN_BIKE_ROLES : RN_ROLES;
-  Object.keys(roles).forEach((role) => { ent[role] = rnFindRole(hass, list, roles[role]); });
-  return rnShared(ent);
+  return rnShared(rnFindRoles(hass, deviceId, list, rnIsBike(hass, deviceId) ? RN_BIKE_ROLES : RN_ROLES));
 }
 
 // photo: the renault_picture entity id, resolved once by the map card's discovery (walked here if omitted).
@@ -300,7 +297,7 @@ export class RenaultMapCard extends HTMLElement {
     if (typeof ids === 'string') ids = [ids];
     if (ids?.length) return ids;
     // From the registry: a vehicle whose tracker has no state yet is kept, and shown once it has one.
-    return rnVehicles(this._hass).filter((id) => rnRegistryEntities(this._hass, id).some((e) => e.entity_id.indexOf('device_tracker.') === 0));
+    return rnVehicles(this._hass).filter((id) => rnHasTracker(this._hass, id));
   }
 
   // Device and entity discovery walks the whole registry: redo it only when the registries
@@ -1040,7 +1037,7 @@ export class RenaultMapCardEditor extends HTMLElement {
         ]
       : [];
     return [
-      { name: 'devices', selector: { device: { entity: [{ domain: 'device_tracker' }], multiple: true } } },
+      { name: 'devices', selector: { device: { entity: [{ domain: 'device_tracker' }, RN_ONSTAR_FILTER], multiple: true } } },
       { name: 'title', selector: { text: {} } },
       {
         type: 'grid', name: '', schema: [
@@ -1100,7 +1097,7 @@ export class RenaultMapCardEditor extends HTMLElement {
     // The registry is walked again only when it changes, not at every state.
     if (found?.entities !== hass.entities || found.devices !== this._config.devices) {
       var ids = [].concat(this._config.devices || []);
-      if (!ids.length) ids = rnVehicles(hass).filter((id) => rnRegistryEntities(hass, id).some((e) => e.entity_id.indexOf('device_tracker.') === 0));
+      if (!ids.length) ids = rnVehicles(hass).filter((id) => rnHasTracker(hass, id));
       found = this._found = { entities: hass.entities, devices: this._config.devices, list: ids.map((id) => ({ id, photo: rnPhotoEntity(hass, id) })) };
     }
     var old = {};

@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.26.0 - 2027-01-02
+
+### Features
+- **GMC, Chevrolet, Buick and Cadillac** with [OnStar2MQTT](https://github.com/BigThunderSR/onstar2mqtt): the car is found by itself, with its fuel, range, mileage, location, picture, tyres, last update and buttons, on the three cards (#156)
+- **Diagnostics**: what the car says of its oil life, brake fluid, washer fluid and 12 V battery, in green, amber or red. Found with OnStar2MQTT, or set in `entities` for any other car; `show_diagnostics: false` hides them (#156)
+- **Tyres**: `tyre_unit` shows the pressures in bar, psi or kPa; `tyre_diagram` puts them around the car seen from above, in place of their tile; each tyre can be set in `entities` (`tyre_front_left`…). A tyre the car itself reports is in amber or red, with or without `low_tyre_pressure` (#156)
+- **Buttons**: an entry of `buttons` can have its own `name` and `icon`, one of the car's buttons included; `show_vehicle_buttons: false` shows only the listed ones, in their order (#156)
+- **Last update** tile (`last_update`): when the car was last asked, and whether that failed (OnStar2MQTT, or a date sensor of your own) (#156)
+- The fuel tile has its gauge without `fuel_tank_capacity` when the car also gives the level in % (#156)
+
 ## 3.25.0 - 2027-01-01
 
 ### Features

@@ -102,8 +102,11 @@ export const rnOpenList = (o, t) => {
   return list;
 };
 
-/** The car seen from above, its front to the right, with what is open in amber; `locked` is true, false or null. */
-export const rnOpenPlan = (o, locked, label) => {
+/**
+ * The car seen from above, its front to the right, with what is open in amber; `locked` is true, false or null. `tyres`
+ * tells the tyres to look at: { fl, fr, rl, rr }, each "warn" or "crit".
+ */
+export const rnOpenPlan = (o, locked, label, tyres = {}) => {
   const on = (x) => (x?.open ? " open" : "");
   // One side (y mirrored for the right one): its two windows, the line between its doors, its doors when open
   const side = (s) => {
@@ -114,7 +117,7 @@ export const rnOpenPlan = (o, locked, label) => {
       `<path class="line" d="M108 ${y(28)}V${y(41)}M170 ${y(28)}V${y(38)}"/>${door(`r${s}`, 108, 46)}${door(`f${s}`, 170, 60)}`
     );
   };
-  const wheels = [58, 180].flatMap((x) => [22, 90].map((y) => `<rect class="wheel" x="${x}" y="${y}" width="30" height="8" rx="3"/>`)).join("");
+  const wheels = [58, 180].flatMap((x) => [22, 90].map((y) => `<rect class="wheel ${tyres[(x > 100 ? "f" : "r") + (y < 60 ? "l" : "r")] || ""}" x="${x}" y="${y}" width="30" height="8" rx="3"/>`)).join("");
   const lock = locked == null ? "" : `<g class="lock${locked ? "" : " open"}" transform="translate(101 48)"><rect x="0" y="10" width="17" height="12" rx="2.4"/><path d="M3.5 10V6.5a5 5 0 0 1 10 0${locked ? "V10" : ""}"/></g>`;
   return (
     `<svg class="carplan" viewBox="0 0 260 120" role="img" aria-label="${rnEsc(label)}">${wheels}` +
@@ -131,6 +134,7 @@ export const RN_PLAN_STYLE = `
   .carplan .body { fill:color-mix(in srgb, var(--primary-text-color, #212121) 17%, var(--ha-card-background, var(--card-background-color, #fff))); stroke:color-mix(in srgb, var(--primary-text-color, #212121) 38%, var(--ha-card-background, var(--card-background-color, #fff))); stroke-width:1.2; }
   .carplan .roof { fill:color-mix(in srgb, var(--primary-text-color, #212121) 9%, var(--ha-card-background, var(--card-background-color, #fff))); stroke:color-mix(in srgb, var(--primary-text-color, #212121) 25%, var(--ha-card-background, var(--card-background-color, #fff))); }
   .carplan .wheel { fill:color-mix(in srgb, var(--primary-text-color, #212121) 78%, var(--ha-card-background, var(--card-background-color, #fff))); }
+  .carplan .wheel.warn { fill:#f0a13a; } .carplan .wheel.crit { fill:#db4437; }
   .carplan .glass { fill:#3b4a5c; } .carplan .line { stroke:color-mix(in srgb, var(--primary-text-color, #212121) 38%, var(--ha-card-background, var(--card-background-color, #fff))); fill:none; }
   .carplan .glass.open, .carplan .roof.open, .carplan .door, .carplan .lid { fill:#f0a13a; } .carplan .door, .carplan .lid { stroke:#b86f10; stroke-width:1.2; stroke-linejoin:round; }
   .carplan .gap { stroke:#b86f10; stroke-width:2.6; fill:none; }

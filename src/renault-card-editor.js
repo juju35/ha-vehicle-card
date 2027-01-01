@@ -2,7 +2,8 @@
 // Creates the editor's ha-form once (shared by both editors).
 import { pickerDefine } from "./card-picker.js";
 import { rnCurrencySymbol, rnIntlLang, rnPickerLang, rnResolveLang, rnT } from "./i18n-helpers.js";
-import { RN_LANGUAGE_FIELD, RN_OVERRIDABLE, RN_PLATFORMS, rnPhotoEntity, rnPhotoUrl, rnVehicles, rnVolvoPicture } from "./entity-discovery.js";
+import { RN_TYRE_UNITS } from "./diagnostics.js";
+import { RN_LANGUAGE_FIELD, RN_ONSTAR_FILTER, RN_OVERRIDABLE, RN_PLATFORMS, rnPhotoEntity, rnPhotoUrl, rnVehicles, rnVolvoPicture } from "./entity-discovery.js";
 import { RN_SEVERITY } from "./lease-tracking.js";
 import { RN_LEASE_FIGS, RN_TILES } from "./renault-card.js";
 import { RenaultCard } from "./illustrated-header.js";
@@ -28,13 +29,13 @@ export function rnPictureYaml(value) {
   return car ? Object.assign({ model: car }, rest) : rest;
 }
 
-export var RN_EDITOR_DEFAULTS = { profile: 'auto', range_modes: 'folded', rides: 'folded', illustration: true, animations: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_logo: true, show_image: true, show_plate: true, show_chips: true, show_location: true, show_actions: true, show_data_plan: true, low_range: 100, driving_timeout: 5, freshness: false, freshness_max_age: 24, expand_lease: false, show_lease_margin: true, plate_country: 'F', plate_ev: false };
+export var RN_EDITOR_DEFAULTS = { profile: 'auto', range_modes: 'folded', rides: 'folded', illustration: true, animations: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_logo: true, show_image: true, show_plate: true, show_chips: true, show_location: true, show_actions: true, show_vehicle_buttons: true, show_diagnostics: true, tyre_diagram: false, tyre_unit: 'auto', show_data_plan: true, low_range: 100, driving_timeout: 5, freshness: false, freshness_max_age: 24, expand_lease: false, show_lease_margin: true, plate_country: 'F', plate_ev: false };
 
 // The devices the editor offers: any device with a device_tracker, and the ones the card finds by itself — a sensor of a
 // supported integration, which may give no location (vag_connect reading only the EU Data Act portal). Not Tesla's:
 // they also have energy sites and wall connectors, with sensors, and their cars have a device_tracker.
 export var RN_TESLA = ['tesla_fleet', 'teslemetry', 'tessie'];
-export var RN_VEHICLE_FILTER = [{ domain: 'device_tracker' }].concat(RN_PLATFORMS.filter((p) => RN_TESLA.indexOf(p) < 0).map((integration) => ({ integration, domain: 'sensor' })));
+export var RN_VEHICLE_FILTER = [{ domain: 'device_tracker' }].concat(RN_PLATFORMS.filter((p) => RN_TESLA.indexOf(p) < 0).map((integration) => ({ integration, domain: 'sensor' })), RN_ONSTAR_FILTER);
 
 // The bike's sections are named in the editor as on the card.
 export var RN_BIKE_LABELS = { range_modes: 'bike_modes', rides: 'bike_rides' };
@@ -88,7 +89,8 @@ export class RenaultCardEditor extends HTMLElement {
     var t = (k) => rnT(this._lang(), k);
     var domains = { mileage: 'sensor', fuel_autonomy: 'sensor', fuel_quantity: 'sensor', battery_level: 'sensor',
       battery_autonomy: 'sensor', total_range: 'sensor', outside_temperature: 'sensor', location: 'device_tracker',
-      plugged_in: 'binary_sensor', lock: ['lock', 'binary_sensor'] };
+      plugged_in: 'binary_sensor', lock: ['lock', 'binary_sensor'], oil_life: 'sensor', brake_fluid: ['sensor', 'binary_sensor'], washer_fluid: ['sensor', 'binary_sensor'],
+      car_battery: ['sensor', 'binary_sensor'], last_update: 'sensor', tyre_front_left: 'sensor', tyre_front_right: 'sensor', tyre_rear_left: 'sensor', tyre_rear_right: 'sensor' };
     return [
       this._section(t('sec_display'), 'mdi:palette-outline', [
         {
@@ -118,6 +120,9 @@ export class RenaultCardEditor extends HTMLElement {
         ...((this._config?.extra_tiles || []).every((x) => typeof x === 'string') ? [{ name: 'extra_tiles', selector: { entity: { multiple: true } } }] : []),
         {
           type: 'grid', name: '', schema: [
+            { name: 'show_diagnostics', selector: { boolean: {} } },
+            { name: 'tyre_diagram', selector: { boolean: {} } },
+            { name: 'tyre_unit', selector: { select: { mode: 'dropdown', options: [{ value: 'auto', label: t('ed_tyre_unit_auto') }, ...Object.values(RN_TYRE_UNITS).map((u) => ({ value: u[1].toLowerCase(), label: u[1] }))] } } },
             { name: 'freshness', selector: { boolean: {} } },
             { name: 'freshness_max_age', selector: { number: { min: 1, max: 720, step: 1, mode: 'box', unit_of_measurement: 'h' } } },
           ],
@@ -149,8 +154,9 @@ export class RenaultCardEditor extends HTMLElement {
         })),
       ]),
       this._section(t('sec_actions'), 'mdi:gesture-tap-button', [
-        { name: 'show_actions', selector: { boolean: {} } },
-        { name: 'buttons', selector: { entity: { multiple: true, domain: ['button', 'input_button', 'switch', 'input_boolean', 'script', 'scene', 'automation', 'lock', 'climate', 'light', 'fan', 'cover'] } } },
+        { type: 'grid', name: '', schema: ['show_actions', 'show_vehicle_buttons'].map((name) => ({ name, selector: { boolean: {} } })) },
+        // buttons in the editor while it is a list of entity IDs; with names or icons (objects) it is YAML only.
+        ...((this._config?.buttons || []).some?.((x) => typeof x !== 'string') ? [] : [{ name: 'buttons', selector: { entity: { multiple: true, domain: ['button', 'input_button', 'switch', 'input_boolean', 'script', 'scene', 'automation', 'lock', 'climate', 'light', 'fan', 'cover'] } } }]),
         {
           type: 'grid', name: '', schema: [
             { name: 'tap_action', selector: { ui_action: { default_action: 'more-info' } } },
@@ -230,7 +236,7 @@ export class RenaultCardEditor extends HTMLElement {
     var lang = this._lang();
     this._form.hass = this._hass;
     this._form.schema = this._sections();
-    this._form.computeLabel = (s) => (RN_BIKE_LABELS[s.name] ? rnT(lang, RN_BIKE_LABELS[s.name]) : RN_OVERRIDABLE.indexOf(s.name) >= 0 ? rnT(lang, `en_${s.name}`) : rnT(lang, `ed_${s.name}`));
+    this._form.computeLabel = (s) => (RN_BIKE_LABELS[s.name] ? rnT(lang, RN_BIKE_LABELS[s.name]) : /^tyre_(front|rear)_/.test(s.name) ? `${rnT(lang, 'tyres')} · ${rnT(lang, `at_${s.name.replace(/tyre_(\w)\w+_(\w)\w+/, '$1$2')}`)}` : RN_OVERRIDABLE.indexOf(s.name) >= 0 ? rnT(lang, `en_${s.name}`) : rnT(lang, `ed_${s.name}`));
     this._form.computeHelper = (s) => {
       var key = `ed_${s.name}_helper`;
       var txt = rnT(lang, key);

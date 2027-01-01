@@ -569,6 +569,30 @@ const freshHass = { states: { ...states,
   ...dated("sensor.id_4_odometer_km", { freshness_source: "dataset" }),
   ...dated("sensor.id_4_outside_temp", {}, "unavailable"),
   ...dated("device_tracker.id4_location", { position_captured_at: capturedAt(2) }) } };
+// A petrol GMC by OnStar2MQTT (MQTT discovery: English names, no translation keys, the car's verdict in the attributes).
+const GM = (id, state, attributes = {}, device = "terrain") => add(device, "mqtt", id, undefined, state, { friendly_name: id, last_updated: new Date(NOW - 25 * 60000).toISOString(), ...attributes });
+const GREEN = { status: "NOMINAL", status_color: "GREEN" };
+GM("sensor.2016_gmc_terrain_odo_read", "32150.5", { ...odo, state_class: "total" });
+GM("sensor.2016_gmc_terrain_trip_a_odo", "425.8", rangeKm());
+GM("sensor.2016_gmc_terrain_fuel_range", "485", rangeKm());
+GM("sensor.2016_gmc_terrain_fuel_remaining", "42.3", { device_class: "volume_storage", unit_of_measurement: "L" });
+GM("sensor.2016_gmc_terrain_fuel_level", "70.5", { ...pct, ...GREEN });
+for (const [at, kpa, psi, more] of [["left_front", "235", "34", GREEN], ["right_front", "238", "35", GREEN], ["left_rear", "188", "27", { status: "LOW", status_color: "YELLOW" }], ["right_rear", "231", "34", GREEN]]) {
+  GM(`sensor.2016_gmc_terrain_${at}_tire_pressure`, kpa, { unit_of_measurement: "kPa", ...more });
+  GM(`sensor.2016_gmc_terrain_${at}_tire_pressure_in_psi`, psi, { unit_of_measurement: "psi", ...more });
+  GM(`sensor.2016_gmc_terrain_${at}_tire_pressure_status`, "TPM_STATUS_NOMINAL", more);
+}
+GM("sensor.2016_gmc_terrain_eol_read", "72.5", { ...pct, ...GREEN });
+GM("sensor.2016_gmc_terrain_brake_fluid_low", "FALSE", GREEN);
+GM("sensor.2016_gmc_terrain_washer_fluid_low", "TRUE", { status: "LOW", status_color: "YELLOW" });
+GM("sensor.2016_gmc_terrain_lv_battery_status", "GOOD");
+GM("device_tracker.2016_gmc_terrain", "home", { latitude: 48.11, longitude: -1.68 }, null);
+GM("sensor.2016_gmc_terrain_command_status_monitor_sensors_polling_status_timestamp", new Date(NOW - 25 * 60000).toISOString(), { device_class: "timestamp" }, "terrain_status");
+GM("binary_sensor.2016_gmc_terrain_command_status_monitor_sensors_polling_status_successful", "off", { device_class: "problem" }, "terrain_status");
+for (const [name, icon] of [["LockDoor", "car-door-lock"], ["UnlockDoor", "car-door-lock-open"], ["Start", "car-key"], ["CancelStart", "car-off"], ["AlertFlash", "car-light-alert"], ["Diagnostics", "car-info"], ["DumpDiagnostics", "bug-outline"]])
+  GM(`button.2016_gmc_terrain_command_${name.toLowerCase()}`, "unknown", { friendly_name: `2016 GMC Terrain Command ${name}`, icon: `mdi:${icon}` });
+GM("script.warm_up_the_car", "off", { friendly_name: "Warm up the car", icon: "mdi:car-seat-heater" }, "scripts");
+
 const brandConfig = (d) => ({ device_id: d, ...(["tesla", "octavia", "outback", "ev6", "glc"].includes(d) ? { image: photoUrl(d) } : {}) });
 const O = (...a) => add("orange", "orange_internet_on_the_move", ...a);
 O("sensor.orange_left_data_percentage", "left_data_percentage", "61", { unit_of_measurement: "%" });
@@ -591,6 +615,8 @@ const devices = {
   id4: { id: "id4", name: "ID.4", model: "ID.4 Pro", manufacturer: "Volkswagen" },
   formentor: { id: "formentor", name: "Formentor", model: "Formentor e-HYBRID", manufacturer: "CUPRA" },
   glc: { id: "glc", name: "GLC", model: "GLC 300 e", manufacturer: "Mercedes-Benz" },
+  terrain: { id: "terrain", name: "2016 GMC Terrain", name_by_user: "Terrain", model: "2016 Terrain", manufacturer: "GMC" },
+  terrain_status: { id: "terrain_status", name: "2016 GMC Terrain Command Status Monitor Sensors", model: "2016 Terrain", manufacturer: "GMC" },
   orange: { id: "orange", name: "RENAULT Espace", model: "Espace", manufacturer: "Orange" },
 };
 const hass = { states, entities, devices, user: { name: "Alex" }, services: { volvo: { get_image_url: {} } }, mockVolvoImage: `${ORIGIN}/pictures/xc60.webp` };
@@ -718,6 +744,12 @@ await render(
       { file: `${d}-dark`, type: "vehicle-card", theme: "dark", width: 460, config: brandConfig(d) },
       { file: `mini-${d}`, type: "vehicle-mini-card", theme: "light", width: 280, config: brandConfig(d) },
       { file: `mini-${d}-dark`, type: "vehicle-mini-card", theme: "dark", width: 280, config: brandConfig(d) },
+    ]),
+    // Tyres around the car, diagnostics, and chosen buttons: names, icons, order, and a script (show_vehicle_buttons: false).
+    ...["light", "dark"].flatMap((theme) => [
+      { file: `terrain${theme === "dark" ? "-dark" : ""}`, type: "vehicle-card", theme, width: 460, config: { ...brandConfig("terrain"), tyre_diagram: true, tyre_unit: "psi", show_vehicle_buttons: false,
+        buttons: [{ entity: "button.2016_gmc_terrain_command_start", name: "Remote start" }, { entity: "script.warm_up_the_car", icon: "mdi:heat-wave" }, { entity: "button.2016_gmc_terrain_command_lockdoor", name: "Lock", icon: "mdi:lock-outline" }] } },
+      { file: `mini-terrain${theme === "dark" ? "-dark" : ""}`, type: "vehicle-mini-card", theme, width: 280, config: brandConfig("terrain") },
     ]),
     // Extra tiles after the card's own, and a plate typed by hand (the integration does not give it).
     ...["light", "dark"].map((theme) => ({

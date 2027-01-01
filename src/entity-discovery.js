@@ -82,7 +82,7 @@ export var RN_PLATFORMS = ['renault', 'tesla_fleet', 'teslemetry', 'tessie', 'vo
 export var RN_TYRES = ['front_left_pressure', 'front_right_pressure', 'rear_left_pressure', 'rear_right_pressure'];
 // Position of a tyre pressure sensor (index in RN_TYRES): its translation_key, else its entity_id
 // suffix (English or French slug); -1 when neither tells.
-export var RN_TYRE_IDS = [/front_left|avant_gauche|row1_wheel_left/, /front_right|avant_droit|row1_wheel_right/, /rear_left|arriere_gauche|row2_wheel_left/, /rear_right|arriere_droit|row2_wheel_right/];
+export var RN_TYRE_IDS = [/front_left|left_front|avant_gauche|row1_wheel_left/, /front_right|right_front|avant_droit|row1_wheel_right/, /rear_left|left_rear|arriere_gauche|row2_wheel_left/, /rear_right|right_rear|arriere_droit|row2_wheel_right/];
 export function rnTyrePos(reg, id) {
   var k = RN_TYRES.indexOf(reg?.translation_key);
   return k >= 0 ? k : RN_TYRE_IDS.findIndex((re) => re.test(id) || re.test(reg?.translation_key || ''));
@@ -155,7 +155,8 @@ export var RN_LANGUAGE_FIELD = {
     },
   },
 };
-export var RN_OVERRIDABLE = ['mileage', 'fuel_autonomy', 'fuel_quantity', 'fuel_level', 'battery_level', 'battery_autonomy', 'total_range', 'outside_temperature', 'location', 'plugged_in', 'charge_limit', 'lock'];
+export var RN_OVERRIDABLE = ['mileage', 'fuel_autonomy', 'fuel_quantity', 'fuel_level', 'battery_level', 'battery_autonomy', 'total_range', 'outside_temperature', 'location', 'plugged_in', 'charge_limit', 'lock',
+  'tyre_front_left', 'tyre_front_right', 'tyre_rear_left', 'tyre_rear_right', 'oil_life', 'brake_fluid', 'washer_fluid', 'car_battery', 'last_update'];
 
 // The device's visible entities from the registry, with or without a state.
 export function rnRegistryEntities(hass, deviceId) {
@@ -238,7 +239,8 @@ export function rnFindVehicle(hass) {
   return rnVehicles(hass)[0];
 }
 
-// Every vehicle of the supported integrations: a device with a sensor or a device_tracker.
+// Every vehicle of the supported integrations: a device with a sensor or a device_tracker. Those of MQTT come last, once
+// told from the other MQTT devices.
 export function rnVehicles(hass) {
   var out = [];
   RN_PLATFORMS.forEach((p) => {
@@ -246,7 +248,7 @@ export function rnVehicles(hass) {
       if (out.indexOf(id) < 0 && rnRegistryEntities(hass, id).some((e) => e.entity_id.indexOf('device_tracker.') === 0 || e.entity_id.indexOf('sensor.') === 0)) out.push(id);
     });
   });
-  return out;
+  return out.concat(rnDevicesOf(hass, 'mqtt').filter((id) => rnIsOnstar(hass, id)));
 }
 
 // The integration of a vehicle: that of its device_tracker, else of its first entity.
@@ -258,7 +260,7 @@ export function rnPlatformOf(hass, deviceId) {
 
 // Brand of a vehicle: its device's manufacturer, else the integration's own brand. The logos
 // (Simple Icons, CC0) other than Renault's sit in vehicle-card-brands.js, loaded on first use.
-export var RN_BRANDS = ['audi', 'bentley', 'bmw', 'chrysler', 'citroen', 'cupra', 'dacia', 'dsautomobiles', 'fiat', 'ford', 'hyundai', 'jeep', 'kia', 'maserati', 'mazda', 'mercedes', 'mg', 'mini', 'nissan', 'opel', 'peugeot', 'polestar', 'porsche', 'ram', 'renault', 'seat', 'skoda', 'smart', 'subaru', 'tesla', 'toyota', 'vauxhall', 'volkswagen', 'volvo'];
+export var RN_BRANDS = ['audi', 'bentley', 'bmw', 'chrysler', 'citroen', 'cupra', 'dacia', 'dsautomobiles', 'fiat', 'ford', 'hyundai', 'jeep', 'kia', 'maserati', 'mazda', 'mercedes', 'mg', 'mini', 'nissan', 'opel', 'peugeot', 'polestar', 'porsche', 'ram', 'renault', 'seat', 'skoda', 'smart', 'subaru', 'tesla', 'toyota', 'vauxhall', 'volkswagen', 'volvo', 'cadillac', 'chevrolet'];
 export var RN_BRAND_ALIASES = { ds: 'dsautomobiles', vw: 'volkswagen', vwgroup: 'volkswagen', kiamotors: 'kia', mgmotor: 'mg', teslamotors: 'tesla' };
 export var RN_PLATFORM_BRAND = { renault: 'renault', tesla_fleet: 'tesla', teslemetry: 'tesla', tessie: 'tesla', volvo: 'volvo', skoda: 'skoda', myskoda: 'skoda', subaru: 'subaru', nissan_leaf: 'nissan', polestar_api: 'polestar', fordpass: 'ford', toyota: 'toyota', mbapi2020: 'mercedes' };
 export var RN_PLATFORM_MAKER = { renault: 'Renault', tesla_fleet: 'Tesla', teslemetry: 'Tesla', tessie: 'Tesla', volvo: 'Volvo', skoda: 'Škoda', myskoda: 'Škoda', subaru: 'Subaru', nissan_leaf: 'Nissan', polestar_api: 'Polestar', fordpass: 'Ford', toyota: 'Toyota', mbapi2020: 'Mercedes-Benz', cowboy: 'Cowboy', stromer: 'Stromer', specialized_turbo: 'Specialized' };
@@ -440,3 +442,91 @@ export function rnRetryPictures(card, root) {
 export function rnMyRenaultPhoto(hass, r) {
   return rnPhotoUrl(hass, rnPhotoEntity(hass, r?.deviceId));
 }
+
+// ── OnStar2MQTT: the cars of General Motors, over MQTT ──
+// The same in ha-vehicle-card (entity-discovery.js, prefix rn) and ha-vehicle-panel (discovery.js, prefix vp).
+// No translation keys there: the car is told by its device (the maker, and "2016 Terrain" as a model), its entities by
+// the end of their entity ID, always made from English names.
+const RN_ONSTAR_MAKERS = ['buick', 'cadillac', 'chevrolet', 'gmc', 'holden', 'hummer'];
+const RN_ONSTAR_IDS = {
+  mileage: /_(odo_read|odometer)(_mi)?$/,
+  fuel_range: /_(fuel|gas)_range(_mi)?$/,
+  fuel_quantity: /_fuel_(remaining|amount|level_in_(lit|gal))(_gal)?$/,
+  fuel_level: /_fuel_level$/,
+  battery_level: /_(charge_state|ev_battery_level)$/,
+  battery_range: /_ev_range(_mi)?$/,
+  outside_temperature: /_ambient_air_temperature(_f)?$/,
+  oil_life: /_(eol_read|oil_life)$/,
+  brake_fluid: /_brake_fluid_low$/,
+  washer_fluid: /_washer_fluid_low$/,
+  car_battery: /_lv_battery_status$/,
+};
+// Its car in the pickers of the editors: the only device of MQTT with a picture, or nearly.
+export const RN_ONSTAR_FILTER = { integration: 'mqtt', domain: 'image' };
+export const RN_ONSTAR_TYRE = /(_(left|right)_(front|rear)_tire_pressure|_tire_pressure_(left|right)_(front|rear))(_in)?(_psi)?$/;
+// Commands that only fetch a document, or that need a value: no buttons unless they are asked for.
+export const RN_ONSTAR_HIDDEN = /_command_(dumpdiagnostics|getvehicledetails|getonstarplan|getevchargingmetrics|refreshevchargingmetrics|getvehiclerecallinfo|getwarrantyinfo|setchargeleveltarget)$/;
+
+const rnSlug = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+
+// The sensors of the last poll and of the commands: a device of its own, named after the car's.
+const RN_ONSTAR_STATUS = ' Command Status Monitor Sensors';
+
+/** A car of OnStar2MQTT, among the devices of MQTT. */
+export const rnIsOnstar = (hass, deviceId) => {
+  const d = hass?.devices?.[deviceId];
+  if (!d || !RN_ONSTAR_MAKERS.includes(String(d.manufacturer || '').toLowerCase()) || !/^\d{4} ./.test(d.model || '') || String(d.name || '').endsWith(RN_ONSTAR_STATUS)) return false;
+  return rnRegistryEntities(hass, deviceId).some((e) => e.platform === 'mqtt' && e.entity_id.startsWith('sensor.'));
+};
+
+/** What OnStar2MQTT leaves out of the car's device: its tracker (no device at all), and its last poll (another device). */
+export const rnOnstarOutside = (hass, deviceId) => {
+  const name = hass.devices?.[deviceId]?.name;
+  const out = {};
+  if (!name) return out;
+  const tracker = new RegExp(`^device_tracker\\.${rnSlug(name)}(_\\d+)?$`);
+  for (const e of Object.values(hass.entities || {})) {
+    if (e.platform !== 'mqtt') continue;
+    if (!e.device_id && tracker.test(e.entity_id)) out.location = e.entity_id;
+    else if (e.device_id === deviceId || (e.device_id && hass.devices[e.device_id]?.name === name + RN_ONSTAR_STATUS)) {
+      if (/_polling_status_timestamp$/.test(e.entity_id)) out.last_update = e.entity_id;
+      if (/_polling_status_successful$/.test(e.entity_id)) out.update_failed = e.entity_id;
+    }
+  }
+  return out;
+};
+
+/** The sensor of a role of an OnStar2MQTT car (not the odometers of its trips nor of its charges), if it has one. */
+export const rnOnstarRole = (list, role) =>
+  list.find((e) => e.entity_id.startsWith('sensor.') && RN_ONSTAR_IDS[role].test(e.entity_id) && !/_ev_(trip|charging)_odometer$/.test(e.entity_id))?.entity_id;
+
+/** Its four tyres, once each: the same pressure is told in kPa and in psi. */
+export const rnOnstarTyres = (list) => {
+  const at = new Map();
+  const psi = (e) => Number(/_psi$/.test(e.entity_id));
+  for (const e of list.filter((x) => x.entity_id.startsWith('sensor.') && RN_ONSTAR_TYRE.test(x.entity_id)).sort((a, b) => psi(a) - psi(b))) {
+    const pos = rnTyrePos(e, e.entity_id);
+    if (!at.has(pos)) at.set(pos, e.entity_id);
+  }
+  return [...at.values()];
+};
+
+// What the car says of itself (rnDiagnostics), and its last poll: found on the cars of OnStar2MQTT, or set in `entities`.
+export const RN_TOLD = ['oil_life', 'brake_fluid', 'washer_fluid', 'car_battery', 'last_update'];
+
+// The entity of each role, for the cards and the map: the one set in the options, else the one found.
+export function rnFindRoles(hass, deviceId, list, roles, over = {}) {
+  var ent = {}, onstar = rnIsOnstar(hass, deviceId);
+  var outside = onstar ? rnOnstarOutside(hass, deviceId) : {};
+  var names = { fuel_autonomy: 'fuel_range', battery_autonomy: 'battery_range' };
+  Object.keys(roles).concat(RN_TOLD).forEach((role) => {
+    var name = names[role] || role;
+    ent[role] = over[role] || outside[role] || (onstar && RN_ONSTAR_IDS[name] ? rnOnstarRole(list, name) : roles[role] ? rnFindRole(hass, list, roles[role]) : undefined);
+  });
+  // The result of the last poll goes with its time only.
+  if (ent.last_update === outside.last_update) ent.update_failed = outside.update_failed;
+  return ent;
+}
+
+/** Whether a vehicle can be on the map: its device has a tracker, or OnStar2MQTT gives one apart. */
+export const rnHasTracker = (hass, id) => rnRegistryEntities(hass, id).some((e) => e.entity_id.startsWith('device_tracker.')) || (rnIsOnstar(hass, id) && !!rnOnstarOutside(hass, id).location);
