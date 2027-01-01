@@ -46,6 +46,8 @@ export var RN_FRESH_RULES = {
     attrs: ['data_captured_at'], locationAttrs: ['position_captured_at'],
     held: (a) => a.freshness_source === 'carried' || a.position_is_stale === true,
   },
+  // OnStar2MQTT: the car's own date on each value.
+  mqtt: { attrs: ['last_updated'] },
   toyota: { locationAttrs: ['location_timestamp'] },
   subaru: { locationAttrs: ['Position timestamp'] },
 };

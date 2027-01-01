@@ -7,10 +7,11 @@ import { RN_ORANGE_LOGO, RN_ORANGE_URL, RN_RENAULT_LOGO } from "./card-picker.js
 import { rnEsc, rnIntlLang, rnMoneyFormat, rnPlural, rnRelative, rnResolveLang, rnT } from "./i18n-helpers.js";
 import { RN_OPEN_ICONS, RN_PLAN_STYLE, rnOpeningOf, rnOpenings, rnOpenList, rnOpenPlan } from "./openings.js";
 import { RN_BLANK, rnCarId, rnChosenPicture } from "./catalogue.js";
-import { RN_DOORS, RN_KM_PER_MILE, RN_PLAN_ROLES, RN_ROLES, RN_TYRES, rnBar, rnBrandHtml, rnBrandKey, rnChargeEnd, rnCharging, rnDeviceEntities, rnFindDataPlan, rnFindRole, rnFindVehicle, rnFuelShare, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnResolvedReady, rnRetryPictures, rnShared, rnStateless, rnTyrePos, rnVolvoPicture, rnWatchPictures } from "./entity-discovery.js";
+import { RN_DOORS, RN_ONSTAR_HIDDEN, RN_KM_PER_MILE, RN_PLAN_ROLES, RN_ROLES, RN_TYRES, rnBar, rnBrandHtml, rnBrandKey, rnChargeEnd, rnCharging, rnDeviceEntities, rnFindDataPlan, rnFindRoles, rnFindVehicle, rnFuelShare, rnIsOnstar, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnResolvedReady, rnRetryPictures, rnShared, rnStateless, rnTyrePos, rnVolvoPicture, rnWatchPictures, rnOnstarOutside, rnOnstarTyres } from "./entity-discovery.js";
 import { RN_BUTTON_ICONS, rnEntityIcon, rnExtraTiles, rnPlateFromName, rnPlateOption, rnPlateSvg } from "./french-licence-plate.js";
 import { RN_LIMIT_STYLE, rnLimitHtml } from "./charge-limit.js";
 import { RN_ERR, RN_OK, RN_WARN, rnInk, rnLeaseDates, rnLeaseStatus, rnSeverityColor } from "./lease-tracking.js";
+import { RN_DIAG_STYLE, rnDiagnosticsHtml, rnPressure, rnTyreAt, rnTyreLevel, rnTyrePlan } from "./diagnostics.js";
 import { RN_FRESH_STYLE, rnFreshHtml, rnFreshSensors, rnFreshSig, rnFreshness } from "./freshness.js";
 import { RN_BIKE_ROLES, RN_BIKE_STYLE, rnBikeBody, rnBikeDrawn, rnBikeLists, rnBikeLook, rnBikeLow, rnBikeSig, rnBikeText, rnIsBike } from "./bike.js";
 import { rnBikeScene } from "./bike-scene.js";
@@ -446,27 +447,37 @@ export class RenaultCard extends HTMLElement {
     var regIds = rnRegistryEntities(hass, deviceId).map((e) => e.entity_id);
     var list = rnDeviceEntities(hass, deviceId);
     var over = c.entities || {};
-    var ent = {};
     var bike = !!deviceId && rnIsBike(hass, deviceId, c);
     var roles = bike ? RN_BIKE_ROLES : RN_ROLES;
-    Object.keys(roles).forEach((role) => {
-      ent[role] = over[role] || rnFindRole(hass, list, roles[role]);
-    });
+    var ent = rnFindRoles(hass, deviceId, list, roles, over);
+    var onstar = rnIsOnstar(hass, deviceId);
+    // Not among the entities of the car's device: its tracker and its last poll.
+    if (onstar) regIds = regIds.concat(Object.values(rnOnstarOutside(hass, deviceId)));
     rnShared(ent, over);
     var byKey = (keys, dc) => list.filter((e) => keys.indexOf(e.translation_key) >= 0 || (dc && hass.states[e.entity_id].attributes.device_class === dc && e.entity_id.indexOf(dc === 'pressure' ? 'sensor.' : 'binary_sensor.') === 0)).map((e) => e.entity_id);
-    ent.tyres = byKey(RN_TYRES, 'pressure')
+    ent.tyres = (onstar ? rnOnstarTyres(list) : byKey(RN_TYRES, 'pressure'))
       // The pressures advised (BMW) are not measured.
       .filter((id) => !/target/.test(hass.entities?.[id]?.translation_key || ''))
       .map((id) => ({ id: id, pos: rnTyrePos(hass.entities?.[id], id) }))
       .sort((a, b) => (a.pos < 0 ? 9 : a.pos) - (b.pos < 0 ? 9 : b.pos)).map((t) => t.id);
+    // A tyre set by hand takes its place, and that of the sensor found for it.
+    ['tyre_front_left', 'tyre_front_right', 'tyre_rear_left', 'tyre_rear_right'].forEach((key, k) => {
+      if (!over[key]) return;
+      ent.tyres = ent.tyres.filter((id) => id !== over[key] && rnTyrePos(hass.entities?.[id], id) !== k);
+      ent.tyres.splice(k, 0, over[key]);
+    });
+    if (over.tyre_front_left || over.tyre_front_right || over.tyre_rear_left || over.tyre_rear_right) ent.tyres = ent.tyres.filter((id) => hass.states[id]);
     ent.doors = byKey(RN_DOORS, 'door');
     ent.openings = bike ? [] : list.filter((e) => rnOpeningOf(hass, e)).map((e) => e.entity_id);
     ent.buttons = list.filter((e) => e.entity_id.indexOf('button.') === 0).map((e) => e.entity_id);
     if (bike) Object.assign(ent, rnBikeLists(list));
     // buttons: extra entities of any brand or device (a switch, a script, a lock…), after the car's own.
-    (Array.isArray(c.buttons) ? c.buttons : []).forEach((b) => {
-      var id = typeof b === 'string' ? b : b?.entity;
-      if (id && ent.buttons.indexOf(id) < 0 && hass.states[id]) ent.buttons.push(id);
+    // show_vehicle_buttons: false leaves these alone, in their order.
+    var chosen = rnButtonList(c);
+    if (c.show_vehicle_buttons === false) ent.buttons = [];
+    else if (onstar) ent.buttons = ent.buttons.filter((id) => !RN_ONSTAR_HIDDEN.test(id));
+    chosen.forEach((b) => {
+      if (ent.buttons.indexOf(b.entity) < 0 && hass.states[b.entity]) ent.buttons.push(b.entity);
     });
     // extra_tiles: any entity, of the car or not, shown as a tile after the card's own.
     ent.extra = rnExtraTiles(c).map((x) => x.entity).filter((id) => hass.states[id]);
@@ -533,6 +544,12 @@ export class RenaultCard extends HTMLElement {
     return this._fmtNum(n, digits) + (u ? (u === '%' ? ' %' : ` ${u}`) : '');
   }
 
+  // When the car's integration last asked it, in words; null when it does not tell.
+  _lastPoll(ent) {
+    var at = this._avail(ent.last_update) ? new Date(this._val(ent.last_update)) : null;
+    return at && !Number.isNaN(at.getTime()) ? this._relative(at) : null;
+  }
+
   _relative(date) { return rnRelative(this._intl(), date); }
 
   // The rendered texts that depend on the clock rather than on an entity state: the location
@@ -545,6 +562,7 @@ export class RenaultCard extends HTMLElement {
     out.push(this._driving(ent));
     if (rnCharging(this._val(ent.charging))) out.push(this._chargeText(ent));
     if (this._config.freshness === true) out.push(rnFreshSig(this, r));
+    out.push(this._lastPoll(ent));
     if (this._config.show_location && this._st(ent.location)) {
       var lastId = this._avail(ent.location_last_activity) ? ent.location_last_activity : null;
       var last = lastId ? new Date(this._val(lastId)) : new Date(this._st(ent.location).last_updated || '');
@@ -599,7 +617,12 @@ export class RenaultCard extends HTMLElement {
   _entityLabel(id, deviceName) {
     var s = this._st(id);
     var name = (s?.attributes.friendly_name) || id;
-    if (deviceName && name.indexOf(deviceName) === 0) name = name.slice(deviceName.length).trim();
+    // The name given to the device, else its own.
+    var own = [deviceName, this._r?.device?.name].find((n) => n && name.indexOf(n) === 0);
+    if (own) name = name.slice(own.length).trim();
+    // OnStar2MQTT: "Command LockDoor" is "Lock Door".
+    var cmd = /^Command ([A-Z]\w+)$/.exec(name);
+    if (cmd) name = cmd[1].replace(/([a-z])([A-Z])/g, '$1 $2');
     return name.charAt(0).toUpperCase() + name.slice(1);
   }
 
@@ -934,24 +957,22 @@ export class RenaultCard extends HTMLElement {
     return short ? text : `${text} · ${this._t('charging_end', { t: at })}`;
   }
 
-  // Tyre pressures under low_tyre_pressure (bar), in the sensors' own unit.
+  // The tyres the car says to look at, and those under low_tyre_pressure (bar, whatever the sensors' unit).
   _lowTyres(tyres) {
     var low = Number(this._config.low_tyre_pressure) || 0;
-    if (!low) return [];
-    return tyres.filter((id) => rnBar(Number(this._val(id)), this._st(id).attributes.unit_of_measurement) < low);
+    return tyres.filter((id) => rnTyreLevel(this._st(id), low));
   }
 
   // One tile for the four tyres, each labelled with its position (FL, FR, RL, RR) when known; the
   // tile and the low tyres in the warning colour.
   _tyreTile(tyres, lowTyres) {
-    var reg = this._hass.entities || {};
     var vals = tyres.map((id) => {
       this._keep(id, false);
-      var pos = rnTyrePos(reg[id], id);
+      var pos = rnTyreAt(this, id), shown = rnPressure(this._st(id), this._config.tyre_unit);
       return '<span class="tyre' + (lowTyres.indexOf(id) >= 0 ? ' low' : '') + '">' + (pos >= 0 ? `<span class="tpos">${rnEsc(this._t(`tyre_${pos}`))}</span> ` : '') +
-        rnEsc(this._avail(id) ? this._fmtNum(Number(this._val(id)), 1) : '—') + '</span>';
+        rnEsc(this._avail(id) ? this._fmtNum(shown[0], shown[2]) : '—') + '</span>';
     });
-    var unit = this._st(tyres[0]).attributes.unit_of_measurement || '';
+    var unit = rnPressure(this._st(tyres[0]), this._config.tyre_unit)[1];
     var target = lowTyres[0] || tyres[0];
     var o = this._tileOpt('tyres');
     return '<div class="tile' + (lowTyres.length ? ' warn' : '') + `" data-more="${rnEsc(target)}" data-tile="tyres" role="button" tabindex="0">` +
@@ -1021,8 +1042,13 @@ export class RenaultCard extends HTMLElement {
   }
 
   // The car seen from above while something is open, under the chips that tell what.
-  _planHtml(ent) {
+  // With tyre_diagram, always, with the four pressures around it.
+  _planHtml(ent, tyres) {
     var openings = this._openings(ent);
+    if (tyres) {
+      var key = this._lockState(ent);
+      return rnTyrePlan(this, tyres, openings.all, key ? !key.unlocked : null);
+    }
     if (this._config.show_chips === false || !openings.open.length) return '';
     var lock = this._lockState(ent);
     return `<div class="carplan-box">${rnOpenPlan(openings.all, lock ? !lock.unlocked : null, openings.open.map((o) => o.text).join(' · '))}</div>`;
@@ -1081,7 +1107,8 @@ export class RenaultCard extends HTMLElement {
     var fuelOn = this._tileOn('fuel');
     if (fuelOn && fuel != null) {
       tiles.push(this._tile(ent.fuel_quantity, 'mdi:gas-station', this._t('fuel_quantity'), this._withUnit(ent.fuel_quantity),
-        tank ? { key: 'fuel', bar: fuel / tank * 100 } : { key: 'fuel' }));
+        // Without the size of the tank, the level the car gives in %.
+        tank ? { key: 'fuel', bar: fuel / tank * 100 } : this._num(ent.fuel_level) != null ? { key: 'fuel', bar: this._num(ent.fuel_level) } : { key: 'fuel' }));
     }
     // The fuel level in % of the tank, when there is no volume
     var level = fuel == null ? this._num(ent.fuel_level) : null;
@@ -1100,8 +1127,15 @@ export class RenaultCard extends HTMLElement {
     }
     // The tyres shown before keep their place, all away or only some.
     var allTyres = c.freshness === true ? tyres : ent.tyres.filter((id) => this._shown(id));
-    if (this._tileOn('tyres') && allTyres.length) tiles.push(this._tyreTile(allTyres, lowTyres));
+    // The diagram needs to know where each tyre is; else the tile.
+    var diagram = c.tyre_diagram === true && this._tileOn('tyres') && allTyres.length > 0 && allTyres.every((id) => rnTyreAt(this, id) >= 0);
+    if (diagram) allTyres.forEach((id) => { this._keep(id, false); });
+    else if (this._tileOn('tyres') && allTyres.length) tiles.push(this._tyreTile(allTyres, lowTyres));
     else if (this._tileOn('tyres') && this._shown(ent.tyres[0])) tiles.push(this._tile(ent.tyres[0], 'mdi:car-tire-alert', this._t('tyres'), '', { key: 'tyres' }));
+    if (this._tileOn('last_update') && this._shown(ent.last_update)) {
+      var polled = this._lastPoll(ent), failed = this._val(ent.update_failed) === 'on';
+      tiles.push(this._tile(ent.last_update, failed ? 'mdi:sync-alert' : 'mdi:sync', this._t(failed ? 'update_failed' : 'en_last_update'), polled || '—', { key: 'last_update', warn: failed }));
+    }
     tiles = tiles.concat(this._extraTiles(deviceName));
 
     // Location
@@ -1133,9 +1167,13 @@ export class RenaultCard extends HTMLElement {
         }
         var armed = this._armed === id;
         var res = this._resultFor(id);
-        var text = armed ? this._t('confirm') : res ? res.text : this._entityLabel(id, deviceName);
+        // The name and icon set for it in `buttons`.
+        var own = rnButtonList(c).find((b) => b.entity === id) || {};
+        if (own.icon) icon = String(own.icon);
+        var name = own.name ? String(own.name) : this._entityLabel(id, deviceName);
+        var text = armed ? this._t('confirm') : res ? res.text : name;
         var on = rnIsOn(id, st);
-        var title = res ? res.text : on == null ? '' : `${this._entityLabel(id, deviceName)} · ${this._t(on ? 'on_state' : 'off_state')}`;
+        var title = res ? res.text : on == null ? '' : `${name} · ${this._t(on ? 'on_state' : 'off_state')}`;
         return '<button class="btn' + (armed ? ' armed' : res ? ` ${res.cls}` : on ? ' on' : '') + '" data-press="' + rnEsc(id) + '"' +
           (on == null ? '' : ` aria-pressed="${on}"`) +
           (title ? ` title="${rnEsc(title)}" aria-label="${rnEsc(title)}"` : '') +
@@ -1182,8 +1220,9 @@ export class RenaultCard extends HTMLElement {
     }
 
     this._setHtml(this._styles() + '<ha-card>' + header + image +
-      this._chipsHtml(chips, ent) + this._planHtml(ent) +
+      this._chipsHtml(chips, ent) + this._planHtml(ent, diagram ? allTyres : null) +
       (tiles.length ? `<div class="tiles">${tiles.join('')}</div>` : '') +
+      rnDiagnosticsHtml(this, ent) +
       (r.bike ? rnBikeBody(this, ent, deviceName) : '') + this._leaseHtml(ent) + locationHtml + planHtml + this._servicesHtml(ent) + actionsHtml + '</ha-card>');
   }
 
@@ -1489,7 +1528,7 @@ export class RenaultCard extends HTMLElement {
       // The place and "updated X ago" share the row; the time wraps rather than taking it all.
       '.row-text { flex: 1 1 auto; min-width: 0; }' +
       '.when { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; font-size: 12px; color: var(--secondary-text-color); text-align: right; }' +
-      (this._config?.freshness === true ? RN_FRESH_STYLE : '') + RN_LIMIT_STYLE +
+      (this._config?.freshness === true ? RN_FRESH_STYLE : '') + RN_LIMIT_STYLE + RN_DIAG_STYLE +
       '.chev { color: var(--secondary-text-color); --mdc-icon-size: 20px; flex-shrink: 0; }' +
       '.lease-head .plan-title { white-space: nowrap; }' +
       '.lease-chev.closed { transform: rotate(-90deg); }' +
@@ -1720,6 +1759,11 @@ export class RenaultCard extends HTMLElement {
       ? { cls: 'ok', icon: 'mdi:check', text: this._t('call_done') }
       : { cls: 'err', icon: 'mdi:alert-circle-outline', text: this._t('call_failed', { e: r.msg || '?' }) };
   }
+}
+
+// buttons: the entries of the option, a list of entity IDs or of objects ({ entity, name, icon }).
+export function rnButtonList(c) {
+  return (Array.isArray(c.buttons) ? c.buttons : []).map((b) => (typeof b === 'string' ? { entity: b } : b)).filter((b) => b?.entity);
 }
 
 // What a tap on an action does: press a button, run a script or scene, lock or unlock a lock,

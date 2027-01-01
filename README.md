@@ -20,6 +20,8 @@
   <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/audi.png" alt="Audi" width="48">&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/bentley.png" alt="Bentley" width="48">&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/bmw.png" alt="BMW" width="48">&nbsp;
+  <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/cadillac.png" alt="Cadillac" width="48">&nbsp;
+  <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/chevrolet.png" alt="Chevrolet" width="48">&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/chrysler.png" alt="Chrysler" width="48">&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/citroen.png" alt="Citroën" width="48">&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/cupra.png" alt="CUPRA" width="48">&nbsp;
@@ -85,6 +87,7 @@ Pick the vehicle, the card finds all its entities by itself, whatever the integr
 - **E-bikes** too ([details](#e-bike)): lock and theft alert, next service, range by assist mode, and the rides of the week
 - Location with the time of the last update; tap it to open the map
 - Optional **age of each value** ([details](#age-of-each-value)): when the car really measured it, recent, last known or unavailable, without ever waking the car
+- Tyre pressures in bar, psi or kPa, around the car seen from above if you like (`tyre_diagram`), and what the car says of its tyres, oil, fluids and battery (OnStar2MQTT, or sensors of your own)
 - Action buttons for every button of the vehicle (horn, flash lights, air conditioning, start/stop charge, refresh…), pressed with a confirmation tap, and the charge mode picker for electric cars
 - **Charge limit** of electric cars: a slider on a battery bar, within the bounds of the car's own `number` entity (Renault, Tesla, MG / SAIC, BMW, Škoda, Kia / Hyundai and others), asked (*Charge limit: 80 % → 90 %?*) before it is sent
 - **Extra buttons** of your choice (`buttons`): a switch, a script, a scene, a lock, a climate, your wallbox… toggled, run or locked from the card with the same confirmation tap
@@ -135,6 +138,7 @@ The card picks the vehicle's entities by their translation keys (and entity IDs)
 | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/brands/polestar.svg" alt="" width="16"> [Polestar](https://github.com/leeyuentuen/polestar_api), <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/fordpass.png" alt="" width="16"> [FordPass](https://github.com/itchannel/fordpass-ha) | Polestar, Ford | — |
 | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/specialized.png" alt="" width="16"> [Specialized Turbo](https://www.home-assistant.io/integrations/specialized_turbo/) (built in), <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/cowboy.png" alt="" width="16"> [Cowboy](https://github.com/elsbrock/cowboy-ha), <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/stromer.png" alt="" width="16"> [Stromer](https://github.com/CoMPaTech/stromer), <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/bosch.png" alt="" width="16"> [Bosch eBike](https://github.com/Xunil99/ha-bosch-ebike), <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/mahle.png" alt="" width="16"> [MySmartBike](https://github.com/ReneNulschDE/ha-mysmartbike) | [E-bikes](#e-bike): Specialized, Cowboy, Stromer, and those with a Bosch or Mahle motor | A drawing, or your own `image` |
 | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/brands/bmw.svg" alt="" width="16"> [BavarianData](https://github.com/JustChr/BavarianData) | BMW, MINI | ✅ |
+| <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/onstar.png" alt="" width="16"> [OnStar2MQTT](https://github.com/BigThunderSR/onstar2mqtt) (over the built-in MQTT integration) | GMC, Chevrolet, Buick, Cadillac | ✅ |
 | Any other integration | Any car with a `device_tracker` and sensors | Your own `image` |
 
 A vehicle of these integrations (Tesla's apart) can be picked even when it gives no location (a SEAT, CUPRA or Volkswagen read by VW Group Connect through the EU Data Act portal only, say): it is only missing from the map card.
@@ -307,6 +311,23 @@ tile_options:
 ```
 
 The action buttons and the lease section keep their own behaviour.
+
+### Action buttons
+
+Every button of the vehicle shows by default. To hide, rename, reorder them, change their icons or put your own scripts among them, turn them off and list the ones you want, in your order:
+
+```yaml
+type: custom:vehicle-card
+show_vehicle_buttons: false
+buttons:
+  - entity: button.2016_gmc_terrain_command_start
+    name: Remote start
+  - entity: script.warm_up_the_car
+    icon: mdi:heat-wave
+  - button.2016_gmc_terrain_command_lockdoor
+```
+
+Without `show_vehicle_buttons: false`, the vehicle's buttons stay, with the names and icons given here, and the others come after them. The buttons of OnStar2MQTT that only fetch a document (recalls, warranty, plan, a dump of the diagnostics…) show only when they are listed.
 
 ### Doors, windows and alarm
 
@@ -576,7 +597,7 @@ entities:
 | `show_image` | ❌ | `true` | Show the vehicle picture |
 | `image_height` | ❌ | `150` | Maximum height of the vehicle picture, in pixels (full card; the mini card keeps its compact picture) |
 | `show_chips` | ❌ | `true` | Show the status chips (low range, tyres, lock, what is open and the car seen from above, alarm, charging, air conditioning, offline) |
-| `tiles` | ❌ | All | Tiles to show, in the card's order: `battery_level`, `battery_autonomy`, `fuel_autonomy`, `fuel` (fuel quantity or level), `mileage`, `outside_temperature`, `tyres`; a tile without data is not shown either. `[]` for no tiles. The mini card follows it for its battery and range tiles |
+| `tiles` | ❌ | All | Tiles to show, in the card's order: `battery_level`, `battery_autonomy`, `fuel_autonomy`, `fuel` (fuel quantity or level), `mileage`, `outside_temperature`, `tyres`, `last_update`; a tile without data is not shown either. `[]` for no tiles. The mini card follows it for its battery and range tiles |
 | `fuel_tank_capacity` | ❌ | — | Tank capacity in litres; shows the fuel gauge |
 | `low_range` | ❌ | `100` | Range (km) below which the card shows a low range warning; `0` turns it off. Converted when the range sensor reads miles. On a plug-in hybrid it is compared with the fuel plus battery range, so an empty battery alone does not warn |
 | `driving_timeout` | ❌ | `5` | Minutes the status pill says **Driving** after the mileage rises, when the car has no `moving` or speed sensor; `0` turns it off. See [Status pill](#status-pill) |
@@ -584,6 +605,9 @@ entities:
 | `freshness_max_age` | ❌ | `24` | Hours after which a value is shown as the last known one |
 | `freshness_entities` | ❌ | — | YAML only. Per value (the keys of `tiles`, and `location`): the entity holding the date of its measurement, or `entity` and `attribute` |
 | `low_tyre_pressure` | ❌ | — | Tyre pressure (bar, whatever unit the sensors use) below which the tyre tile and a chip show a warning; empty or `0` turns it off |
+| `tyre_unit` | ❌ | `auto` | Unit of the tyre pressures: `bar`, `psi`, `kpa`, or `auto` for the sensors' own |
+| `tyre_diagram` | ❌ | `false` | The four pressures around the car seen from above, in place of their tile; a tyre to look at is amber, or red when the car says so. What is open shows on the same drawing. Needs the place of each tyre |
+| `show_diagnostics` | ❌ | `true` | What the car says of its oil, brake fluid, washer fluid and 12 V battery: found with OnStar2MQTT, or set in `entities` |
 | `show_plate` | ❌ | `true` | Show the licence plate (when the device name is a registration of the plate's country, or with `plate`) |
 | `plate` | ❌ | — | Registration typed by hand, for an integration that does not give it in the device name; one in the usual format of `plate_country` is written as on its plates (French `AB123CD` → `AB-123-CD`), any other is shown as typed. See [Licence plate](#licence-plate) |
 | `plate_department` | ❌ | — | Department number on the right of a French plate, e.g. `35`; departments of Brittany, Occitania, Île-de-France, Provence, Corsica and Burgundy get their traditional regional emblem |
@@ -598,8 +622,9 @@ entities:
 | `hold_action` | ❌ | `none` | Action on a press held for half a second on a tile, chip or row |
 | `profile`, `range_modes`, `rides`, `modes`, `destinations` | ❌ | — | For an e-bike: see [E-bike](#e-bike) |
 | `extra_tiles` | ❌ | — | Extra tiles after the card's own: a list of entity IDs, or of objects with `entity` and optional `name`, `icon`, `bar` (`false`: no bar under a state in %), `tap_action`, `hold_action`. In the visual editor while it is a list of entity IDs. See [Extra tiles](#extra-tiles) |
-| `tile_options` | ❌ | — | YAML only. Per tile (`battery_level`, `battery_autonomy`, `fuel_autonomy`, `fuel`, `mileage`, `outside_temperature`, `tyres`): `name`, `icon`, `tap_action`, `hold_action` (see [Tiles: names, icons and actions](#tiles-names-icons-and-actions)); `status`: the status pill's `tap_action` and `hold_action` (see [Status pill](#status-pill)) |
-| `buttons` | ❌ | — | Extra action buttons: a list of entity IDs (`button`, `switch`, `input_boolean`, `script`, `scene`, `automation`, `lock`, `climate`, `light`, `fan`, `cover`…), after the vehicle's own buttons. A tap presses, runs, locks / unlocks or toggles the entity, after the confirmation tap |
+| `tile_options` | ❌ | — | YAML only. Per tile (`battery_level`, `battery_autonomy`, `fuel_autonomy`, `fuel`, `mileage`, `outside_temperature`, `tyres`, `last_update`): `name`, `icon`, `tap_action`, `hold_action` (see [Tiles: names, icons and actions](#tiles-names-icons-and-actions)); `status`: the status pill's `tap_action` and `hold_action` (see [Status pill](#status-pill)) |
+| `buttons` | ❌ | — | Extra action buttons: a list of entity IDs, or of objects with `entity` and optional `name` and `icon` (`button`, `switch`, `input_boolean`, `script`, `scene`, `automation`, `lock`, `climate`, `light`, `fan`, `cover`…), after the vehicle's own buttons. One of the vehicle's own takes the name and icon given here. In the visual editor while it is a list of entity IDs. See [Action buttons](#action-buttons). A tap presses, runs, locks / unlocks or toggles the entity, after the confirmation tap |
+| `show_vehicle_buttons` | ❌ | `true` | `false`: only the buttons listed in `buttons`, in their order |
 | `show_data_plan` | ❌ | `true` | Show the Orange Internet On the move section when a data plan is found, and the connected services subscription of the car |
 | `data_plan_device_id` | ❌ | Auto | Orange Internet On the move device; found from the vehicle model when empty |
 | `expand_lease` | ❌ | `false` | Show the lease details and chart unfolded |
@@ -607,7 +632,7 @@ entities:
 | `show_lease_margin` | ❌ | `true` | Show the kilometre margin next to the lease status when you are within the allowance. `false` hides that (fluctuating) value — the over-allowance and warning messages still show, and the section still opens from the chevron |
 | `lease` | ❌ | — | Lease tracking: `start_date` (`YYYY-MM-DD`), `duration` (months) and `km_per_year` are required to show it; `start_mileage` (km at delivery) defaults to `0`; `forecast`: `90` or `30` to project from the last days (average since the start by default); `extra_km_cost`: cost per extra km |
 | `language` | ❌ | Auto | Force language: `en`, `fr`, `de`, `es`, `sr`, `sr-Latn`, `it`, `nl`, `pt`, `pl`, `ro`, `da`, `sv`, `bg`, `ru`, `uk`, `hu`, `sk`, `cs`, `sl`, `lv` or `el` (auto-detects from HA settings) |
-| `entities` | ❌ | Auto | Override detected entities: `mileage`, `fuel_autonomy`, `fuel_quantity`, `fuel_level`, `battery_level`, `battery_autonomy`, `total_range` (fuel and battery together: the fuel range is what the battery leaves of it), `outside_temperature`, `location`, `plugged_in`, `charge_limit` (a `number` in %), `lock` (a lock, or a binary sensor), `moving` (a binary sensor), `speed`. `outside_temperature` takes any temperature sensor, for example an outdoor sensor of your home when the car has none |
+| `entities` | ❌ | Auto | Override detected entities: `mileage`, `fuel_autonomy`, `fuel_quantity`, `fuel_level`, `battery_level`, `battery_autonomy`, `total_range` (fuel and battery together: the fuel range is what the battery leaves of it), `outside_temperature`, `location`, `plugged_in`, `charge_limit` (a `number` in %), `lock` (a lock, or a binary sensor), `moving` (a binary sensor), `speed`, `tyre_front_left`, `tyre_front_right`, `tyre_rear_left`, `tyre_rear_right`, `oil_life`, `brake_fluid`, `washer_fluid`, `car_battery` (sensors, or binary sensors that are on when there is a problem), `last_update` (a date sensor). `outside_temperature` takes any temperature sensor, for example an outdoor sensor of your home when the car has none |
 
 ## Mini card
 
@@ -695,6 +720,15 @@ XC60 Recharge (plug-in hybrid) with the built-in [Volvo](https://www.home-assist
 |---|---|---|
 | Light | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/xc60.png" alt="xc60 card" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/mini-xc60.png" alt="xc60 mini card" width="280"> |
 | Dark | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/xc60-dark.png" alt="xc60 card dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/mini-xc60-dark.png" alt="xc60 mini card dark" width="280"> |
+
+### GMC, Chevrolet, Buick and Cadillac
+
+Terrain (petrol) with [OnStar2MQTT](https://github.com/BigThunderSR/onstar2mqtt): fuel, mileage, location, last update, the four tyres around the car in psi (`tyre_diagram`, `tyre_unit`), what the car says of its oil, fluids and battery, and [chosen buttons](#action-buttons).
+
+| | Card | Mini card |
+|---|---|---|
+| Light | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/terrain.png" alt="terrain card" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/mini-terrain.png" alt="terrain mini card" width="280"> |
+| Dark | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/terrain-dark.png" alt="terrain card dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/screenshots/mini-terrain-dark.png" alt="terrain mini card dark" width="280"> |
 
 ### Škoda
 

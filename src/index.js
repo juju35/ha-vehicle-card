@@ -13,6 +13,7 @@ import "./french-licence-plate.js";
 import "./lease-tracking.js";
 import "./freshness.js";
 import "./charge-limit.js";
+import "./diagnostics.js";
 import "./renault-card.js";
 import "./illustrated-header.js";
 import "./picture-picker.js";
