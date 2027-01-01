@@ -200,6 +200,7 @@ export default {
     ed_show_lease_margin: 'Kilometermarge van de lease tonen',
     ed_zoom: 'Detailknop',
     ed_flat: 'Vlakke achtergrond',
+    ed_animations: 'Animaties',
     ed_illustration: 'Geanimeerde illustratie',
     ed_illustration_theme: 'Thema van de illustratie',
     theme_auto: 'Automatisch (volgt het thema)',

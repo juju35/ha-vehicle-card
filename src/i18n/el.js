@@ -200,6 +200,7 @@ export default {
     ed_show_lease_margin: 'Εμφάνιση του περιθωρίου χιλιομέτρων της μίσθωσης',
     ed_zoom: 'Κουμπί λεπτομερειών',
     ed_flat: 'Επίπεδο φόντο',
+    ed_animations: 'Κινούμενα σχέδια',
     ed_illustration: 'Κινούμενη εικονογράφηση',
     ed_illustration_theme: 'Θέμα εικονογράφησης',
     theme_auto: 'Αυτόματο (ακολουθεί το θέμα)',

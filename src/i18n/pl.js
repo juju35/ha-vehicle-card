@@ -200,6 +200,7 @@ export default {
     ed_show_lease_margin: 'Pokaż zapas kilometrów leasingu',
     ed_zoom: 'Przycisk szczegółów',
     ed_flat: 'Płaskie tło',
+    ed_animations: 'Animacje',
     ed_illustration: 'Animowana ilustracja',
     ed_illustration_theme: 'Motyw ilustracji',
     theme_auto: 'Automatycznie (według motywu)',

@@ -200,6 +200,7 @@ export default {
     ed_show_lease_margin: 'A lízing kilométer-tartalékának megjelenítése',
     ed_zoom: 'Részletek gomb',
     ed_flat: 'Egyszínű háttér',
+    ed_animations: 'Animációk',
     ed_illustration: 'Animált illusztráció',
     ed_illustration_theme: 'Az illusztráció témája',
     theme_auto: 'Automatikus (a témát követi)',

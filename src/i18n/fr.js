@@ -200,6 +200,7 @@ export default {
     ed_show_lease_margin: 'Afficher la marge kilométrique de la LOA',
     ed_zoom: 'Bouton détail',
     ed_flat: 'Fond uni',
+    ed_animations: 'Animations',
     ed_illustration: 'Illustration animée',
     ed_illustration_theme: 'Thème de l\'illustration',
     theme_auto: 'Automatique (suit le thème)',

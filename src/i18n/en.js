@@ -200,6 +200,7 @@ export default {
     ed_show_lease_margin: 'Show the lease kilometre margin',
     ed_zoom: 'Detail button',
     ed_flat: 'Flat background',
+    ed_animations: 'Animations',
     ed_illustration: 'Animated illustration',
     ed_illustration_theme: 'Illustration theme',
     theme_auto: 'Automatic (follows the theme)',

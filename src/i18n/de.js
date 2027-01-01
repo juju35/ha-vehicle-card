@@ -200,6 +200,7 @@ export default {
     ed_show_lease_margin: 'Kilometerspielraum des Leasings anzeigen',
     ed_zoom: 'Detail-Schaltfläche',
     ed_flat: 'Einfarbiger Hintergrund',
+    ed_animations: 'Animationen',
     ed_illustration: 'Animierte Illustration',
     ed_illustration_theme: 'Thema der Illustration',
     theme_auto: 'Automatisch (folgt dem Thema)',

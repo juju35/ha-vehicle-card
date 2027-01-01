@@ -200,6 +200,7 @@ export default {
     ed_show_lease_margin: 'Rādīt līzinga kilometru rezervi',
     ed_zoom: 'Detaļu poga',
     ed_flat: 'Vienkrāsains fons',
+    ed_animations: 'Animācijas',
     ed_illustration: 'Animēta ilustrācija',
     ed_illustration_theme: 'Ilustrācijas tēma',
     theme_auto: 'Automātiski (seko tēmai)',
