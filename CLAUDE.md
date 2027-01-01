@@ -126,6 +126,7 @@ done
 | `plate_ev` is `true` / `false` in the card, `"1"` or nothing in the panel | both | the panel keeps its settings as text |
 | A car of the catalogue is `model` in the card (`car` still works), `car` in the panel | both | the card follows the other cards; the panel's settings are already saved |
 | The charge limit is a block above the action buttons in the card, on the battery bar of the Charging tab in the panel | both | the card has no Charging tab, and its battery tile is too narrow for a slider |
+| `tyre_unit`, `tyre_diagram`, the diagnostics (oil, fluids, 12 V battery), the last update and the choice of the buttons | ha-vehicle-card only | options asked for the card; the panel has its tyre map, in bar, and its Maintenance tab |
 
 A new difference is written here in the PR that makes it; one that is not in this table is a bug.
 
