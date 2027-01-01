@@ -61,6 +61,9 @@ export var RN_ROLES = {
   // Driving: a moving binary sensor (a GPS tracker's, Tesla's…), else a speed sensor; else the card watches the mileage (issue #122).
   moving: { domain: 'binary_sensor', keys: ['moving', 'is_moving', 'vehicle_moving', 'driving', 'is_driving'], id: /(_moving|_driving|en_mouvement|en_deplacement)$/, test: rnDc('moving') },
   speed: { domain: 'sensor', keys: ['speed', 'vehicle_speed', 'drive_state_speed', 'current_speed'], id: /(_speed|_vitesse)$/, test: rnDc('speed') },
+  // The level the charge stops at: MG / SAIC and BMW, Renault, Škoda, Tesla, Kia / Hyundai (on a home charger).
+  charge_limit: { domain: 'number', keys: ['target_soc', 'charge_limit_target', 'charge_limit', 'charge_state_charge_limit_soc', 'ev_charge_limits_ac'],
+    id: /(target_soc|soc_cible|ziel_soc|charge_limit|charge_limit_soc|target_state_of_charge|limite_de_charge|ladelimit)$/ },
   charge_mode: { domain: 'select', keys: ['charge_mode'], id: /(charge_mode|mode_de_charge)$/ },
   // The car's connected services (VW group: SEAT, CUPRA…) and its connection (Teslemetry).
   services_expiry: { domain: 'sensor', keys: ['subscription_expiry_at'] },
@@ -152,7 +155,7 @@ export var RN_LANGUAGE_FIELD = {
     },
   },
 };
-export var RN_OVERRIDABLE = ['mileage', 'fuel_autonomy', 'fuel_quantity', 'fuel_level', 'battery_level', 'battery_autonomy', 'total_range', 'outside_temperature', 'location', 'plugged_in', 'lock'];
+export var RN_OVERRIDABLE = ['mileage', 'fuel_autonomy', 'fuel_quantity', 'fuel_level', 'battery_level', 'battery_autonomy', 'total_range', 'outside_temperature', 'location', 'plugged_in', 'charge_limit', 'lock'];
 
 // The device's visible entities from the registry, with or without a state.
 export function rnRegistryEntities(hass, deviceId) {
