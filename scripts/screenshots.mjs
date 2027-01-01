@@ -443,6 +443,7 @@ T("sensor.model_3_battery_range", "charge_state_battery_range", "318", { device_
 T("sensor.model_3_outside_temperature", "climate_state_outside_temp", "9", { device_class: "temperature", unit_of_measurement: "°C" });
 T("binary_sensor.model_3_charge_cable", "charge_state_conn_charge_cable", "on", { device_class: "plug" });
 T("sensor.model_3_time_to_full_charge", "charge_state_minutes_to_full_charge", "95", { device_class: "duration", unit_of_measurement: "min" });
+T("number.model_3_charge_limit", "charge_state_charge_limit_soc", "80", { unit_of_measurement: "%", min: 50, max: 100, step: 1, friendly_name: "Model 3 Charge limit" });
 T("binary_sensor.model_3_charging", "charging", "on", { device_class: "battery_charging" });
 T("lock.model_3_lock", "vehicle_state_locked", "locked", { friendly_name: "Model 3 Lock" });
 T("device_tracker.model_3_location", "location", "home", { latitude: 48.11, longitude: -1.68, friendly_name: "Model 3 Location" });

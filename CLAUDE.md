@@ -96,7 +96,7 @@ No capture that serves no purpose: every file in `screenshots/` is shown in the 
 ## Vehicle features and fixes — two repos, one behavior
 **ha-vehicle-card** and **ha-vehicle-panel** show the same vehicles, and what they both draw must look and behave alike.
 Any feature or bug fix on what they share (licence plate, catalogue of cars and picture picker, map of the cars, entity discovery,
-status, doors, windows and alarm, range and lease figures) made in one of them is carried over to the other **in the same session, without being asked**.
+status, doors, windows and alarm, charge limit, range and lease figures) made in one of them is carried over to the other **in the same session, without being asked**.
 
 This section is **word for word the same in the two repos**: change it in both or in none. The same sum twice means it is (`main`):
 ```sh
@@ -115,6 +115,7 @@ done
 | Entity discovery | `entity-discovery.js` | `discovery.js` |
 | Status, range, level | `illustrated-header.js` | `model.js` |
 | Doors, windows, alarm | `openings.js` | `openings.js` |
+| Charge limit | `charge-limit.js` | `limit.js` |
 | Lease | `lease-tracking.js` | `model.js`, `rich.js` |
 | Options | `renault-card-editor.js` (YAML and visual editor) | `views.js` (Settings tab), `VEHICLE_KEYS` in `const.py` |
 
@@ -124,6 +125,7 @@ done
 | `plate_country` takes ISO codes, any other code and `NONE` | ha-vehicle-card | written by hand in YAML; the panel has a list |
 | `plate_ev` is `true` / `false` in the card, `"1"` or nothing in the panel | both | the panel keeps its settings as text |
 | A car of the catalogue is `model` in the card (`car` still works), `car` in the panel | both | the card follows the other cards; the panel's settings are already saved |
+| The charge limit is a block above the action buttons in the card, on the battery bar of the Charging tab in the panel | both | the card has no Charging tab, and its battery tile is too narrow for a slider |
 
 A new difference is written here in the PR that makes it; one that is not in this table is a bug.
 

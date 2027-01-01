@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Features
+- **Charge limit** (target SOC) of electric cars: a slider on a battery bar above the action buttons, when the integration has a `number` entity for it (Renault, Tesla, MG / SAIC, BMW, Škoda, Kia / Hyundai…), asked before it is sent. `show_actions: false` hides it with the buttons (juju35/ha-vehicle-panel#77)
+
 ### Performance
 - The JavaScript files of the release are minified: they are about a quarter smaller, so dashboards download and read them faster. Nothing else changes.
 

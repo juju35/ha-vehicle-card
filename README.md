@@ -86,13 +86,14 @@ Pick the vehicle, the card finds all its entities by itself, whatever the integr
 - Location with the time of the last update; tap it to open the map
 - Optional **age of each value** ([details](#age-of-each-value)): when the car really measured it, recent, last known or unavailable, without ever waking the car
 - Action buttons for every button of the vehicle (horn, flash lights, air conditioning, start/stop charge, refresh…), pressed with a confirmation tap, and the charge mode picker for electric cars
+- **Charge limit** of electric cars: a slider on a battery bar, within the bounds of the car's own `number` entity (Renault, Tesla, MG / SAIC, BMW, Škoda, Kia / Hyundai and others), asked (*Charge limit: 80 % → 90 %?*) before it is sent
 - **Extra buttons** of your choice (`buttons`): a switch, a script, a scene, a lock, a climate, your wallbox… toggled, run or locked from the card with the same confirmation tap
 - The brand's logo next to the name (34 brands), black on light themes and white on dark themes
 - The picture of your vehicle when the integration gives one (the official MyRenault photo with [Renault Picture](https://github.com/juju35/ha-renault-picture), the renders of Volkswagen group cars, Stellantis, Toyota, Volvo, Fiat / Jeep…) or your own picture, and a licence plate drawn like the real one: French by default (EU band, department, and a traditional regional emblem for Brittany, Occitania, Île-de-France, Provence, Corsica and Burgundy), or the plate of another country (Belgium, Luxembourg, Germany, the Netherlands, Italy, Spain, Portugal, Austria, Poland, the United Kingdom, Switzerland, any other EU code)
 - Optional **lease tracking** (LOA): mileage driven against the allowance, theoretical mileage expected today and the gap to it, kilometres left this month and per month until the end, end-of-lease projection (average or last 30 / 90 days) and estimated cost of the excess, always shown as a status; pace, contract year figures and a mileage chart folded by default
 - Optional **Orange Internet On the move** section: data left, percentage, renewal or expiry date
 - **Connected services** subscription of the VW group cars (SEAT, CUPRA… with VW Group Connect): end date and days left, in orange when inactive or ending within 30 days; an **Offline** chip when a Tesla (Teslemetry) has neither mobile network nor Wi-Fi
-- Automatic entity discovery from the device, for [18 car integrations and 5 of e-bikes](#supported-integrations) (whatever the entity IDs or the Home Assistant language)
+- Automatic entity discovery from the device, for [19 car integrations and 5 of e-bikes](#supported-integrations) (whatever the entity IDs or the Home Assistant language)
 - Visual editor in the dashboard UI (no YAML needed)
 - English, French, German, Spanish, Serbian (Cyrillic and Latin), Italian, Dutch, European Portuguese, Polish, Romanian, Danish, Swedish, Bulgarian, Russian, Ukrainian, Hungarian, Slovak, Czech, Slovenian, Latvian and Greek, follows the Home Assistant language
 - Light and dark theme compatible
@@ -126,6 +127,7 @@ The card picks the vehicle's entities by their translation keys (and entity IDs)
 | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/brands/subaru.svg" alt="" width="16"> [Subaru](https://www.home-assistant.io/integrations/subaru/), <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/brands/nissan.svg" alt="" width="16"> [Nissan Leaf](https://www.home-assistant.io/integrations/nissan_leaf/) (built in) | Subaru, Nissan | — |
 | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/stellantis_vehicles.png" alt="" width="16"> [Stellantis Vehicles](https://github.com/andreadegiovine/homeassistant-stellantis-vehicles) | Peugeot, Citroën, DS, Opel, Vauxhall, Fiat, Jeep, Alfa Romeo… | ✅ |
 | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/brands/kia.svg" alt="" width="16"> [Kia / Hyundai (kia_uvo)](https://github.com/Hyundai-Kia-Connect/kia_uvo) | Kia, Hyundai, Genesis | — |
+| <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/brands/mg.svg" alt="" width="16"> [MG / SAIC (mg_saic)](https://github.com/townsmcp/mg-saic-ha) | MG | — |
 | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/logos/mercedes.png" alt="" width="16"> [Mercedes-Benz (mbapi2020)](https://github.com/ReneNulschDE/mbapi2020) | Mercedes-Benz, smart | — |
 | <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/brands/toyota.svg" alt="" width="16"> [Toyota](https://github.com/pytoyoda/ha_toyota) | Toyota, Lexus | ✅ |
 | [VW Group Connect (vag_connect)](https://github.com/its-me-prash/vwgroup-connect-ha), <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/brands/volkswagen.svg" alt="" width="16"> [Volkswagen We Connect](https://github.com/robinostlund/homeassistant-volkswagencarnet) | Volkswagen, Audi, Seat, Cupra, Škoda | ✅ (renders) |
@@ -587,7 +589,7 @@ entities:
 | `plate_country` | ❌ | `F` | Country of the plate: `F`, `B`, `L`, `D`, `NL`, `I`, `E`, `P`, `A`, `PL`, `UK`, `CH`, any other European country or `NONE` (no band). See [Licence plate](#licence-plate) |
 | `plate_ev` | ❌ | `false` | Electric vehicle: the registration in green, with `plate_country: UA` only |
 | `show_location` | ❌ | `true` | Show the location row |
-| `show_actions` | ❌ | `true` | Show the action buttons and charge mode |
+| `show_actions` | ❌ | `true` | Show the action buttons, the charge limit and the charge mode |
 | `flat` | ❌ | `false` | Drop the grey background behind the inner blocks (tiles, rows, buttons, lease, data plan) for a clean, uniform card; the status colours stay, and neutral buttons and the charge-mode menu keep an outline |
 | `battery_severity` | ❌ | — | Battery bar colours: `green`, `yellow`, `red` thresholds in % (each from that level up), or a list of `from` / `color` (YAML only); see [Battery and fuel bar colours](#battery-and-fuel-bar-colours) |
 | `fuel_severity` | ❌ | — | Same for the fuel bar |
@@ -604,7 +606,7 @@ entities:
 | `show_lease_margin` | ❌ | `true` | Show the kilometre margin next to the lease status when you are within the allowance. `false` hides that (fluctuating) value — the over-allowance and warning messages still show, and the section still opens from the chevron |
 | `lease` | ❌ | — | Lease tracking: `start_date` (`YYYY-MM-DD`), `duration` (months) and `km_per_year` are required to show it; `start_mileage` (km at delivery) defaults to `0`; `forecast`: `90` or `30` to project from the last days (average since the start by default); `extra_km_cost`: cost per extra km |
 | `language` | ❌ | Auto | Force language: `en`, `fr`, `de`, `es`, `sr`, `sr-Latn`, `it`, `nl`, `pt`, `pl`, `ro`, `da`, `sv`, `bg`, `ru`, `uk`, `hu`, `sk`, `cs`, `sl`, `lv` or `el` (auto-detects from HA settings) |
-| `entities` | ❌ | Auto | Override detected entities: `mileage`, `fuel_autonomy`, `fuel_quantity`, `fuel_level`, `battery_level`, `battery_autonomy`, `total_range` (fuel and battery together: the fuel range is what the battery leaves of it), `outside_temperature`, `location`, `plugged_in`, `lock` (a lock, or a binary sensor), `moving` (a binary sensor), `speed`. `outside_temperature` takes any temperature sensor, for example an outdoor sensor of your home when the car has none |
+| `entities` | ❌ | Auto | Override detected entities: `mileage`, `fuel_autonomy`, `fuel_quantity`, `fuel_level`, `battery_level`, `battery_autonomy`, `total_range` (fuel and battery together: the fuel range is what the battery leaves of it), `outside_temperature`, `location`, `plugged_in`, `charge_limit` (a `number` in %), `lock` (a lock, or a binary sensor), `moving` (a binary sensor), `speed`. `outside_temperature` takes any temperature sensor, for example an outdoor sensor of your home when the car has none |
 
 ## Mini card
 
@@ -676,7 +678,7 @@ Espace (fuel, with Orange Internet On the move) and Captur (plug-in hybrid, char
 
 ### Tesla
 
-Model 3 with [Teslemetry](https://www.home-assistant.io/integrations/teslemetry/) (also Tesla Fleet and Tessie, built in): battery, range, mileage, outside temperature, lock, charging and time left, location, its buttons, an extra Wallbox switch from the `buttons` option and a picture from the `image` option.
+Model 3 with [Teslemetry](https://www.home-assistant.io/integrations/teslemetry/) (also Tesla Fleet and Tessie, built in): battery, range, mileage, outside temperature, lock, charging and time left, location, its charge limit and buttons, an extra Wallbox switch from the `buttons` option and a picture from the `image` option.
 
 | | Card | Mini card |
 |---|---|---|

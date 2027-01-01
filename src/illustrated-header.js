@@ -9,6 +9,7 @@ import { RN_OPEN_ICONS, RN_PLAN_STYLE, rnOpeningOf, rnOpenings, rnOpenList, rnOp
 import { RN_BLANK, rnCarId, rnChosenPicture } from "./catalogue.js";
 import { RN_DOORS, RN_KM_PER_MILE, RN_PLAN_ROLES, RN_ROLES, RN_TYRES, rnBar, rnBrandHtml, rnBrandKey, rnChargeEnd, rnCharging, rnDeviceEntities, rnFindDataPlan, rnFindRole, rnFindVehicle, rnFuelShare, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnResolvedReady, rnRetryPictures, rnShared, rnStateless, rnTyrePos, rnVolvoPicture, rnWatchPictures } from "./entity-discovery.js";
 import { RN_BUTTON_ICONS, rnEntityIcon, rnExtraTiles, rnPlateFromName, rnPlateOption, rnPlateSvg } from "./french-licence-plate.js";
+import { RN_LIMIT_STYLE, rnLimitHtml } from "./charge-limit.js";
 import { RN_ERR, RN_OK, RN_WARN, rnInk, rnLeaseDates, rnLeaseStatus, rnSeverityColor } from "./lease-tracking.js";
 import { RN_FRESH_STYLE, rnFreshHtml, rnFreshSensors, rnFreshSig, rnFreshness } from "./freshness.js";
 import { RN_BIKE_ROLES, RN_BIKE_STYLE, rnBikeBody, rnBikeDrawn, rnBikeLists, rnBikeLook, rnBikeLow, rnBikeSig, rnBikeText, rnIsBike } from "./bike.js";
@@ -181,6 +182,8 @@ export function rnPatchAttrs(cur, next) {
     // The same picture with a new access token: the loaded one is kept.
     if ((name === 'src' || name === 'href') && old && rnPhotoKey(old) === rnPhotoKey(value)) continue;
     cur.setAttribute(name, value);
+    // A slider the user moved no longer follows its attribute.
+    if (name === 'value' && cur.localName === 'input') cur.value = value;
   }
   // A <select> the user changed no longer follows the selected attribute: its option is selected again.
   if (cur.localName === 'option' && cur.selected !== next.hasAttribute('selected')) cur.selected = next.hasAttribute('selected');
@@ -291,6 +294,7 @@ export class RenaultCard extends HTMLElement {
       rnWatchPictures(this, this.shadowRoot);
       this.shadowRoot.addEventListener('click', (ev) => this._onClick(ev));
       this.shadowRoot.addEventListener('change', (ev) => this._onChange(ev));
+      this.shadowRoot.addEventListener('input', (ev) => { if (ev.target?.dataset?.limit) this._onLimit(ev.target, false); });
       this.shadowRoot.addEventListener('keydown', (ev) => {
         if ((ev.key !== 'Enter' && ev.key !== ' ') || !ev.target.dataset) return;
         if (ev.target.dataset.fold) {
@@ -410,7 +414,9 @@ export class RenaultCard extends HTMLElement {
     clearTimeout(this._armTimer);
     clearTimeout(this._resultTimer);
     clearTimeout(this._holdTimer);
+    clearTimeout(this._limitTimer);
     this._armed = null;
+    this._limit = null;
     this._result = null;
     this._outside?.off();
   }
@@ -616,7 +622,7 @@ export class RenaultCard extends HTMLElement {
     var ids = [];
     Object.keys(r.ent).forEach((k) => { ids = ids.concat(r.ent[k]); });
     if (r.plan) Object.keys(RN_PLAN_ROLES).forEach((k) => { ids.push(r.plan[k]); });
-    var head = [this._lang(), r.deviceId, this._illustrated() && rnIsNight(hass, this._config), this._armed, this._result, this._leaseOpen, this._leaseHist?.key, this._leaseHist?.at, r.bike ? rnBikeSig(this) : '', rnPhotoKey(rnPhotoUrl(hass, r.photo)), String(this._timeSig(r))];
+    var head = [this._lang(), r.deviceId, this._illustrated() && rnIsNight(hass, this._config), this._armed, this._limit, this._result, this._leaseOpen, this._leaseHist?.key, this._leaseHist?.at, r.bike ? rnBikeSig(this) : '', rnPhotoKey(rnPhotoUrl(hass, r.photo)), String(this._timeSig(r))];
     // Home Assistant replaces a state object when it changes: the same objects and the same inputs need no signature
     // (a push for another entity of the instance costs no serialisation).
     var objs = ids.map((id) => (id ? hass.states[id] : undefined));
@@ -1145,7 +1151,8 @@ export class RenaultCard extends HTMLElement {
         var resAttr = res ? ` class="${res.cls}" title="${rnEsc(res.text)}" aria-description="${rnEsc(res.text)}"${res.cls === 'err' ? ' aria-invalid="true"' : ''}` : '';
         modeHtml = `<label class="field"><span>${this._t('charge_mode')}</span><select data-select="${rnEsc(ent.charge_mode)}"${resAttr}>${opts}</select></label>`;
       }
-      if (btns.length || modeHtml) actionsHtml = modeHtml + (btns.length ? `<div class="actions">${btns.join('')}</div>` : '');
+      var limitHtml = rnLimitHtml(this, this._st(ent.charge_limit), ent.charge_limit, this._num(ent.battery_level), deviceName);
+      if (btns.length || modeHtml || limitHtml) actionsHtml = limitHtml + modeHtml + (btns.length ? `<div class="actions">${btns.join('')}</div>` : '');
     }
 
     // Orange Internet On the move
@@ -1482,7 +1489,7 @@ export class RenaultCard extends HTMLElement {
       // The place and "updated X ago" share the row; the time wraps rather than taking it all.
       '.row-text { flex: 1 1 auto; min-width: 0; }' +
       '.when { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; font-size: 12px; color: var(--secondary-text-color); text-align: right; }' +
-      (this._config?.freshness === true ? RN_FRESH_STYLE : '') +
+      (this._config?.freshness === true ? RN_FRESH_STYLE : '') + RN_LIMIT_STYLE +
       '.chev { color: var(--secondary-text-color); --mdc-icon-size: 20px; flex-shrink: 0; }' +
       '.lease-head .plan-title { white-space: nowrap; }' +
       '.lease-chev.closed { transform: rotate(-90deg); }' +
@@ -1591,7 +1598,7 @@ export class RenaultCard extends HTMLElement {
       // flat: drop the grey surface behind the inner blocks for a clean, uniform card (the buttons are outlined
       // already); the select falls back to an outline so that it still reads as tappable.
       (this._config && this._config.flat
-        ? '.tile, .row, .plan, .lease, .fig, .chip { background-color: transparent; }' +
+        ? '.tile, .row, .plan, .lease, .fig, .chip, .limit { background-color: transparent; }' +
           '.fig { border: 1px solid var(--divider-color, rgba(128,128,128,0.2)); }' +
           'select { background-color: transparent; }'
         : '') +
@@ -1612,6 +1619,12 @@ export class RenaultCard extends HTMLElement {
     var fold = path.find((n) => n.dataset?.fold);
     if (fold) {
       this._toggleFold(fold.dataset.fold);
+      return;
+    }
+    var limitAct = path.find((n) => n.dataset?.limitAct);
+    if (limitAct) {
+      if (limitAct.dataset.limitAct === 'set') this._setLimit();
+      else this._chooseLimit(null);
       return;
     }
     var press = path.find((n) => n.dataset?.press);
@@ -1645,9 +1658,42 @@ export class RenaultCard extends HTMLElement {
 
   _onChange(ev) {
     var el = ev.target;
+    if (el?.dataset?.limit) return this._onLimit(el, true);
     if (!el?.dataset?.select) return;
     this._call('select', 'select_option', { entity_id: el.dataset.select, option: el.value });
     el.blur();
+  }
+
+  _chooseLimit(limit) {
+    clearTimeout(this._limitTimer);
+    this._limit = limit;
+    this._update();
+  }
+
+  // The slider of the charge limit: its value follows the finger, and is asked once let go.
+  _onLimit(el, done) {
+    var id = el.dataset.limit, value = Number(el.value);
+    if (done) return this._chooseLimit(value === this._num(id) ? null : { id, value, stage: 'ask' });
+    clearTimeout(this._limitTimer);
+    this._limit = { id, value, stage: 'drag' };
+    var text = `${this._fmtNum(value, 1)} %`;
+    el.setAttribute('aria-valuetext', text);
+    var shown = el.closest('.limit')?.querySelector('[data-limit-value]');
+    if (shown) shown.textContent = text;
+  }
+
+  // The limit confirmed is sent; the slider keeps it until the car tells it, a minute at most.
+  async _setLimit() {
+    var { id, value, stage } = this._limit || {};
+    if (stage !== 'ask') return;
+    var busy = { id, value, stage: 'busy' }, next = { id, value, stage: 'sent' };
+    this._chooseLimit(busy);
+    try { await this._hass.callService('number', 'set_value', { entity_id: id, value }); }
+    catch (err) { next = { id, value, stage: 'ask', error: String(err?.message || err?.code || err || '?').trim() }; }
+    // Another choice made meanwhile, or the card set up again.
+    if (this._limit !== busy) return;
+    this._chooseLimit(next);
+    if (next.stage === 'sent') this._limitTimer = setTimeout(() => this._chooseLimit(null), 60000);
   }
 
   // Runs a service call and shows its outcome on the control for a moment (HA shows its own error
