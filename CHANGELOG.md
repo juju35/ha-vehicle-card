@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.26.0 - 2027-01-02
 
 ### Features
 - **GMC, Chevrolet, Buick and Cadillac** with [OnStar2MQTT](https://github.com/BigThunderSR/onstar2mqtt): the car is found by itself, with its fuel, range, mileage, location, picture, tyres, last update and buttons, on the three cards (#156)
