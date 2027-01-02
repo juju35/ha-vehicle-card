@@ -147,8 +147,8 @@ Optional integrations:
 
 | Integration | What the cards show |
 |---|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/brands/renault.svg" alt="" width="16"> [Renault Picture](https://github.com/juju35/ha-renault-picture) (Marketplace) | The official MyRenault photo of the vehicle |
-| <img src="https://raw.githubusercontent.com/juju35/ha-vehicle-card/main/images/orange.svg" alt="" width="16"> [Orange Internet On the move](https://github.com/juju35/ha-orange-internet-on-the-move) (Marketplace) | Data left, percentage, renewal or expiry date of the car's data plan |
+| <img src="https://raw.githubusercontent.com/juju35/ha-renault-picture/main/custom_components/renault_picture/brand/icon.png" alt="" width="16"> [Renault Picture](https://github.com/juju35/ha-renault-picture) (Marketplace) | The official MyRenault photo of the vehicle |
+| <img src="https://raw.githubusercontent.com/juju35/ha-orange-internet-on-the-move/main/custom_components/orange_internet_on_the_move/brand/icon.png" alt="" width="16"> [Orange Internet On the move](https://github.com/juju35/ha-orange-internet-on-the-move) (Marketplace) | Data left, percentage, renewal or expiry date of the car's data plan |
 
 > **Note:** the original [rexave/hass-orange-internet-on-the-move](https://github.com/rexave/hass-orange-internet-on-the-move) integration is no longer maintained (it triggers Home Assistant deprecation warnings due in 2027.5 and 2027.8). [ha-orange-internet-on-the-move](https://github.com/juju35/ha-orange-internet-on-the-move) replaces it in place: same domain, devices and entities, so the card keeps working without any change. See its [migration guide](https://github.com/juju35/ha-orange-internet-on-the-move#migrating-from-rexaves-integration).
 
