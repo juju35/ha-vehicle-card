@@ -29,7 +29,7 @@ export function rnPictureYaml(value) {
   return car ? Object.assign({ model: car }, rest) : rest;
 }
 
-export var RN_EDITOR_DEFAULTS = { profile: 'auto', range_modes: 'folded', rides: 'folded', illustration: true, animations: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_logo: true, show_image: true, show_plate: true, show_chips: true, show_location: true, show_actions: true, show_vehicle_buttons: true, show_diagnostics: true, tyre_diagram: false, tyre_unit: 'auto', show_data_plan: true, low_range: 100, driving_timeout: 5, freshness: false, freshness_max_age: 24, expand_lease: false, show_lease_margin: true, plate_country: 'F', plate_ev: false };
+export var RN_EDITOR_DEFAULTS = { profile: 'auto', range_modes: 'folded', rides: 'folded', illustration: true, animations: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_logo: true, show_image: true, show_plate: true, show_chips: true, show_location: true, show_actions: true, show_charge_limit: false, show_vehicle_buttons: true, show_diagnostics: true, tyre_diagram: false, tyre_unit: 'auto', show_data_plan: true, low_range: 100, driving_timeout: 5, freshness: false, freshness_max_age: 24, expand_lease: false, show_lease_margin: true, plate_country: 'F', plate_ev: false };
 
 // The devices the editor offers: any device with a device_tracker, and the ones the card finds by itself — a sensor of a
 // supported integration, which may give no location (vag_connect reading only the EU Data Act portal). Not Tesla's:
@@ -154,7 +154,7 @@ export class RenaultCardEditor extends HTMLElement {
         })),
       ]),
       this._section(t('sec_actions'), 'mdi:gesture-tap-button', [
-        { type: 'grid', name: '', schema: ['show_actions', 'show_vehicle_buttons'].map((name) => ({ name, selector: { boolean: {} } })) },
+        { type: 'grid', name: '', schema: ['show_actions', 'show_vehicle_buttons', 'show_charge_limit'].map((name) => ({ name, selector: { boolean: {} } })) },
         // buttons in the editor while it is a list of entity IDs; with names or icons (objects) it is YAML only.
         ...((this._config?.buttons || []).some?.((x) => typeof x !== 'string') ? [] : [{ name: 'buttons', selector: { entity: { multiple: true, domain: ['button', 'input_button', 'switch', 'input_boolean', 'script', 'scene', 'automation', 'lock', 'climate', 'light', 'fan', 'cover'] } } }]),
         {

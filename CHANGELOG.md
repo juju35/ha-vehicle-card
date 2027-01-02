@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Features
+- **`show_charge_limit`** (off by default): the charge target on the battery tile (*Target 80 %*, and a mark on its bar), to read only. It stays with `show_actions: false`. In YAML and in the visual editor.
+
 ## 3.26.0 - 2027-01-02
 
 ### Features

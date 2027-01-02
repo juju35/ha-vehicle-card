@@ -615,6 +615,7 @@ entities:
 | `plate_ev` | ❌ | `false` | Electric vehicle: the registration in green, with `plate_country: UA` only |
 | `show_location` | ❌ | `true` | Show the location row |
 | `show_actions` | ❌ | `true` | Show the action buttons, the charge limit and the charge mode |
+| `show_charge_limit` | ❌ | `false` | Show the charge target on the battery tile (*Target 80 %*, and a mark on its bar), to read only: also with `show_actions: false`, and nothing is ever sent to the car |
 | `flat` | ❌ | `false` | Drop the grey background behind the inner blocks (tiles, rows, buttons, lease, data plan) for a clean, uniform card; the status colours stay, and neutral buttons and the charge-mode menu keep an outline |
 | `battery_severity` | ❌ | — | Battery bar colours: `green`, `yellow`, `red` thresholds in % (each from that level up), or a list of `from` / `color` (YAML only); see [Battery and fuel bar colours](#battery-and-fuel-bar-colours) |
 | `fuel_severity` | ❌ | — | Same for the fuel bar |

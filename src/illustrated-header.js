@@ -9,7 +9,7 @@ import { RN_OPEN_ICONS, RN_PLAN_STYLE, rnOpeningOf, rnOpenings, rnOpenList, rnOp
 import { RN_BLANK, rnCarId, rnChosenPicture } from "./catalogue.js";
 import { RN_DOORS, RN_ONSTAR_HIDDEN, RN_KM_PER_MILE, RN_PLAN_ROLES, RN_ROLES, RN_TYRES, rnBar, rnBrandHtml, rnBrandKey, rnChargeEnd, rnCharging, rnDeviceEntities, rnFindDataPlan, rnFindRoles, rnFindVehicle, rnFuelShare, rnIsOnstar, rnModelLabel, rnPhotoEntity, rnPhotoKey, rnPhotoUrl, rnRegistryEntities, rnResolvedReady, rnRetryPictures, rnShared, rnStateless, rnTyrePos, rnVolvoPicture, rnWatchPictures, rnOnstarOutside, rnOnstarTyres } from "./entity-discovery.js";
 import { RN_BUTTON_ICONS, rnEntityIcon, rnExtraTiles, rnPlateFromName, rnPlateOption, rnPlateSvg } from "./french-licence-plate.js";
-import { RN_LIMIT_STYLE, rnLimitHtml } from "./charge-limit.js";
+import { RN_LIMIT_STYLE, rnChargeLimit, rnLimitHtml } from "./charge-limit.js";
 import { RN_ERR, RN_OK, RN_WARN, rnInk, rnLeaseDates, rnLeaseStatus, rnSeverityColor } from "./lease-tracking.js";
 import { RN_DIAG_STYLE, rnDiagnosticsHtml, rnPressure, rnTyreAt, rnTyreLevel, rnTyrePlan } from "./diagnostics.js";
 import { RN_FRESH_STYLE, rnFreshHtml, rnFreshSensors, rnFreshSig, rnFreshness } from "./freshness.js";
@@ -716,10 +716,10 @@ export class RenaultCard extends HTMLElement {
     if (extra?.key) this._keep(id, extra.bar != null);
     var away = !!this._had?.has(id) && !this._avail(id);
     if (fresh?.level === 'off' || (away && !/^extra-/.test(extra?.key))) value = '—';
-    var bar = extra?.bar != null ? this._bar(extra.bar, this._levelColor(extra.bar, extra.key)) : away && this._had.get(id) ? this._bar(0, 'transparent') : '';
+    var bar = extra?.bar != null ? this._bar(extra.bar, this._levelColor(extra.bar, extra.key), extra.target) : away && this._had.get(id) ? this._bar(0, 'transparent') : '';
     return '<div class="tile' + (extra?.warn ? ' warn' : '') + '"' + (id ? ` data-more="${rnEsc(id)}"${extra?.key ? ` data-tile="${rnEsc(extra.key)}"` : ''} role="button" tabindex="0"` : '') + '>' +
       '<div class="tile-head"><ha-icon icon="' + rnEsc(icon) + '"></ha-icon><span class="lbl">' + rnEsc(label) + '</span></div>' +
-      '<span class="val">' + rnEsc(value) + '</span>' + bar + rnFreshHtml(this, fresh) + '</div>';
+      '<span class="val">' + rnEsc(value) + '</span>' + (extra?.note ? `<span class="goal">${rnEsc(extra.note)}</span>` : '') + bar + rnFreshHtml(this, fresh) + '</div>';
   }
 
   // extra_tiles: one tile per entity, after the card's own (tiles does not hide them). Its name, without the vehicle's
@@ -738,9 +738,11 @@ export class RenaultCard extends HTMLElement {
     }).filter(Boolean);
   }
 
-  _bar(pct, color) {
+  // target: a mark on the bar, in % (the charge target).
+  _bar(pct, color, target) {
     var p = Math.max(0, Math.min(100, pct));
-    return `<div class="bar"><div class="fill" style="width:${p}%;background:${color}"></div></div>`;
+    var mark = target == null ? '' : `<div class="goal-mark" style="left:${Math.max(0, Math.min(100, target))}%"></div>`;
+    return `<div class="bar${mark ? ' marked' : ''}"><div class="fill" style="width:${p}%;background:${color}"></div>${mark}</div>`;
   }
 
   // The bar colour of the battery and fuel tiles: battery_severity / fuel_severity when set, else
@@ -914,7 +916,18 @@ export class RenaultCard extends HTMLElement {
   }
 
   _batteryTile(ent) {
-    return this._tile(ent.battery_level, 'mdi:battery-high', this._t('battery_level'), this._withUnit(ent.battery_level), { key: 'battery_level', bar: this._num(ent.battery_level) });
+    return this._tile(ent.battery_level, 'mdi:battery-high', this._t('battery_level'), this._withUnit(ent.battery_level), { key: 'battery_level', bar: this._num(ent.battery_level), ...this._chargeTarget(ent) });
+  }
+
+  // show_charge_limit: the charge target as a text and a mark on the battery tile, to read only, whatever show_actions
+  // says (#163). A dash while the car does not tell it; nothing for a car without a limit in %.
+  _chargeTarget(ent) {
+    var st = this._config.show_charge_limit === true && ent.charge_limit ? this._st(ent.charge_limit) : null;
+    if (!st) return {};
+    var told = st.state !== '' && Number.isFinite(Number(st.state));
+    var limit = rnChargeLimit(st, ent.charge_limit);
+    if (!limit && told) return {};
+    return { target: limit?.value ?? null, note: this._t('charge_target', { v: limit?.value == null ? '—' : `${this._fmtNum(limit.value, 1)} %` }) };
   }
 
   // The car's whole range: fuel plus battery for a plug-in hybrid, the battery range of an electric
@@ -1509,6 +1522,9 @@ export class RenaultCard extends HTMLElement {
         ' background: var(--secondary-background-color, rgba(128,128,128,0.1)); }' +
       '.tile-head { display: flex; align-items: center; gap: 6px; min-width: 0; }' +
       '.tile ha-icon { color: var(--rn-accent); --mdc-icon-size: 18px; flex-shrink: 0; }' +
+      '.goal { font-size: 12px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+      '.bar.marked { position: relative; overflow: visible; } .bar.marked .fill { border-radius: inherit; }' +
+      '.goal-mark { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--primary-text-color); }' +
       '.tile .bar { margin-top: 4px; height: 4px; background: color-mix(in srgb, var(--secondary-text-color) 18%, transparent); }' +
       '.tile.warn ha-icon, .tile.warn .val { color: ' + rnInk(RN_WARN) + '; }' +
       '.row-text { display: flex; flex-direction: column; min-width: 0; }' +

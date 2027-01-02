@@ -91,3 +91,14 @@ test("found by its key, its ID or `entities`, in % only, and hidden with the act
   assert.match(away, /data-limit-value>—</);
   assert.doesNotMatch(away, /data-limit="/);
 });
+
+test("show_charge_limit: the target on the battery tile, to read only, with the actions hidden (#163)", () => {
+  const tile = (o) => draw({ ...o, config: { show_actions: false, show_charge_limit: true, ...o?.config } }).html();
+  const html = tile();
+  assert.match(html, /<span class="goal">Target 80 %<\/span><div class="bar marked">[\s\S]*?<div class="goal-mark" style="left:80%"><\/div>/);
+  assert.doesNotMatch(html, /data-limit=|data-press=/, "nothing to send");
+  const away = tile({ state: "unavailable" });
+  assert.match(away, /<span class="goal">Target —<\/span>/);
+  assert.doesNotMatch(away, /class="goal-mark"/);
+  for (const o of [{ config: { show_charge_limit: undefined } }, { key: null }, { attributes: { ...LIMIT, unit_of_measurement: "A" } }]) assert.doesNotMatch(tile(o), /class="goal"/, JSON.stringify(o));
+});
